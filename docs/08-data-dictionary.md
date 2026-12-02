@@ -237,7 +237,7 @@ See ERD §1 for columns. Key constraints:
 | definition.json_schema | Validation for values (JSON Schema 2020-12) |
 | definition.allowed_scopes | Subset of platform / plan / institute / campus |
 | value.tenant_id, campus_id | Campus null = institute level |
-| value.override_mode | Only meaningful on institute-level rows: inherit / override_allowed / locked |
+| value.override_mode | Only meaningful on institute-level rows: override_allowed / locked |
 | value.version, is_current | UK(tenant_id, campus_id, key, version); partial UK(tenant_id, campus_id, key) WHERE is_current |
 | value.effective_from | Future-dated values are activated by a scheduled job |
 | value.change_reason, changed_by | Required |

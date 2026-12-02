@@ -1,0 +1,134 @@
+"""Base settings shared by every environment. Secrets come from the environment only."""
+
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+
+def env(name: str, default: str | None = None) -> str | None:
+    return os.environ.get(name, default)
+
+
+SECRET_KEY = env("YX_SECRET_KEY")
+DEBUG = False
+ALLOWED_HOSTS = (env("YX_ALLOWED_HOSTS", "") or "").split(",")
+
+INSTALLED_APPS = [
+    "django.contrib.contenttypes",
+    "django.contrib.auth",
+    "rest_framework",
+    "drf_spectacular",
+    # Platform core (always on)
+    "yadunex.platform_core.tenancy",
+    "yadunex.platform_core.identity",
+    "yadunex.platform_core.rbac",
+    "yadunex.platform_core.configuration",
+    "yadunex.platform_core.audit",
+    "yadunex.platform_core.modules",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "yadunex.platform_core.common.middleware.RequestContextMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+APPEND_SLASH = False
+
+# --- Database -------------------------------------------------------------------------------------
+# Two aliases on the SAME database:
+#   default -> yadunex_app   (NOBYPASSRLS, not table owner) used by API + workers; RLS applies.
+#   owner   -> yadunex_owner (owns tables) used ONLY for migrations / catalog sync.
+_DB_COMMON = {
+    "ENGINE": "django.db.backends.postgresql",
+    "NAME": env("YX_DB_NAME", "yadunex"),
+    "HOST": env("YX_DB_HOST", "localhost"),
+    "PORT": env("YX_DB_PORT", "5432"),
+    "CONN_MAX_AGE": 60,
+}
+DATABASES = {
+    "default": {
+        **_DB_COMMON,
+        "USER": env("YX_DB_APP_USER", "yadunex_app"),
+        "PASSWORD": env("YX_DB_APP_PASSWORD", ""),
+        "ATOMIC_REQUESTS": True,
+    },
+    "owner": {
+        **_DB_COMMON,
+        "USER": env("YX_DB_OWNER_USER", "yadunex_owner"),
+        "PASSWORD": env("YX_DB_OWNER_PASSWORD", ""),
+    },
+}
+DATABASE_ROUTERS = ["yadunex.platform_core.common.dbrouter.YadunexRouter"]
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# --- Auth -----------------------------------------------------------------------------------------
+AUTH_USER_MODEL = "identity.User"
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+YX_AUTH = {
+    "ACCESS_TOKEN_TTL_SECONDS": 600,
+    "REFRESH_TOKEN_TTL_DAYS": 30,
+    "REFRESH_TOKEN_ABSOLUTE_DAYS": 90,
+    "MFA_CHALLENGE_TTL_SECONDS": 300,
+    "MAX_FAILED_LOGINS": 5,
+    "LOCKOUT_MINUTES": 15,
+    "ISSUER": "yadunex",
+    "AUDIENCE": "yadunex-api",
+    # PEM-encoded Ed25519 private key. Required in production.
+    "JWT_PRIVATE_KEY": env("YX_JWT_PRIVATE_KEY"),
+    "PLATFORM_REQUIRE_MFA": True,
+    "INVITE_TTL_DAYS": 7,
+}
+# Fernet key (urlsafe base64, 32 bytes) for field-level encryption of secrets (MFA seeds, gov IDs).
+YX_FIELD_ENCRYPTION_KEY = env("YX_FIELD_ENCRYPTION_KEY")
+YX_PLATFORM_BASE_DOMAIN = env("YX_PLATFORM_BASE_DOMAIN", "yadunex.app")
+YX_PUBLIC_APP_URL = env("YX_PUBLIC_APP_URL", "https://app.yadunex.app")
+
+# --- DRF ------------------------------------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["yadunex.platform_core.identity.authentication.TokenAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "EXCEPTION_HANDLER": "yadunex.platform_core.common.errors.problem_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_PAGINATION_CLASS": "yadunex.platform_core.common.pagination.DefaultPagination",
+    "DEFAULT_THROTTLE_RATES": {"auth": "20/min", "user": "120/min"},
+    "UNAUTHENTICATED_USER": None,
+}
+SPECTACULAR_SETTINGS = {"TITLE": "YADUNEX API", "VERSION": "1.0.0"}
+
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": env("YX_REDIS_URL", "redis://localhost:6379/0"),
+    }
+}
+
+LANGUAGE_CODE = "en"
+TIME_ZONE = "UTC"
+USE_I18N = True
+USE_TZ = True
+
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+DEFAULT_FROM_EMAIL = env("YX_DEFAULT_FROM_EMAIL", "no-reply@yadunex.app")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
+}

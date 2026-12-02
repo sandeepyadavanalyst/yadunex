@@ -1,0 +1,44 @@
+[project]
+name = "yadunex-backend"
+version = "0.1.0"
+description = "YADUNEX multi-tenant Educational ERP — backend (Django modular monolith)"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=5.2,<6.0",
+    "djangorestframework>=3.15",
+    "psycopg[binary]>=3.2",
+    "argon2-cffi>=23.1",
+    "pyjwt[crypto]>=2.9",
+    "pyotp>=2.9",
+    "jsonschema>=4.23",
+    "django-redis>=5.4",
+    "drf-spectacular>=0.28",
+    "gunicorn>=27.0.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-django>=4.9",
+    "ruff>=0.8",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+addopts = "-q"
+markers = ["req(id): links a test to an SRS requirement ID"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "DJ"]
+ignore = ["S101", "S105", "S106"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/migrations/*" = ["E501"]
+"tests/**" = ["S", "E501"]
+# DDL built from model metadata (trusted code), never from user input.
+"yadunex/platform_core/common/migration_ops.py" = ["S608"]

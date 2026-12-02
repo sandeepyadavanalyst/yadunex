@@ -2,7 +2,7 @@
 
 An enterprise multi-institute Educational ERP SaaS platform.
 
-**Current phase:** Phase 1, Product Discovery & Architecture. No application code exists yet. Start with [docs/00-REVIEW-SUMMARY.md](docs/00-REVIEW-SUMMARY.md), which indexes all 18 architecture deliverables and lists the gaps and open decisions that need review.
+**Current phase:** Phase 2, Platform Foundation (backend slice 1). The architecture pack is in [docs/00-REVIEW-SUMMARY.md](docs/00-REVIEW-SUMMARY.md); the backend and its tenant-isolation model are described in [backend/README.md](backend/README.md).
 
 Planned repository layout (ADR-010):
 
