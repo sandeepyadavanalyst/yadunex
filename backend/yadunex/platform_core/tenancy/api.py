@@ -162,7 +162,11 @@ class InviteSerializer(serializers.Serializer):
     member_type = serializers.ChoiceField(choices=Membership.MemberType.choices)
     primary_campus_id = serializers.UUIDField(required=False, allow_null=True)
     role_id = serializers.UUIDField(required=False, allow_null=True)
-    scope_type = serializers.ChoiceField(choices=["institute", "campus"], required=False, default="institute")
+    scope_type = serializers.ChoiceField(
+        choices=["institute", "campus", "org_unit", "program", "section", "subject_offering"],
+        required=False,
+        default="institute",
+    )
     scope_id = serializers.UUIDField(required=False, allow_null=True)
 
 

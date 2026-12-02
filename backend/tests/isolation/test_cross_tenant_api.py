@@ -18,6 +18,35 @@ pytestmark = pytest.mark.django_db
 
 def b_objects(world) -> dict:
     """One object of every tenant-scoped resource type, owned by tenant B."""
+    from tests.conftest import academic_setup
+    from yadunex.modules.academics.models import AcademicYear, CalendarEvent, Program, Subject
+    from yadunex.modules.department.models import OrgUnit
+
+    acad = academic_setup(world.b, world.b_admin)
+    with tenant_context(world.b.id, user_id=world.b_admin.id):
+        from yadunex.modules.academics import services as academics
+
+        year = AcademicYear.objects.get(status="current")
+        event = academics.create_event(
+            academic_year_id=year.id,
+            title="Founders Day",
+            event_type="holiday",
+            start_date=year.start_date,
+            end_date=year.start_date,
+        )
+        acad_ids = {
+            "department": str(OrgUnit.objects.first().id),
+            "year": str(year.id),
+            "program": str(Program.objects.first().id),
+            "subject": str(Subject.objects.first().id),
+            "room": str(acad["room"].id),
+            "section": str(acad["section"].id),
+            "offering": str(acad["offering"].id),
+            "teaching": str(acad["ta"].id),
+            "calendar": str(CalendarEvent.objects.get(id=event.id).id),
+            "bell": str(acad["bell"].id),
+            "version": str(acad["version"].id),
+        }
     from yadunex.platform_core.audit.models import AuditLog
     from yadunex.platform_core.rbac import services as rbac
     from yadunex.platform_core.rbac.models import Role, RoleAssignment
@@ -41,6 +70,7 @@ def b_objects(world) -> dict:
             "assignment": str(RoleAssignment.objects.filter(membership=membership).first().id),
             "override": str(override.id),
             "audit": str(AuditLog.objects.first().id),
+            **acad_ids,
         }
 
 
@@ -58,6 +88,17 @@ DETAIL_RESOURCES = {
     "assignment": ("/api/v1/iam/assignments", "/api/v1/iam/assignments/{id}", []),
     "override": ("/api/v1/iam/overrides", "/api/v1/iam/overrides/{id}", []),
     "audit": ("/api/v1/audit/logs", "/api/v1/audit/logs/{id}", []),
+    "department": ("/api/v1/academics/departments", "/api/v1/academics/departments/{id}", ["patch"]),
+    "year": ("/api/v1/academics/years", "/api/v1/academics/years/{id}", []),
+    "program": ("/api/v1/academics/programs", "/api/v1/academics/programs/{id}", []),
+    "subject": ("/api/v1/academics/subjects", "/api/v1/academics/subjects/{id}", []),
+    "room": ("/api/v1/academics/rooms", "/api/v1/academics/rooms/{id}", []),
+    "section": ("/api/v1/academics/sections", "/api/v1/academics/sections/{id}", ["patch"]),
+    "offering": ("/api/v1/academics/offerings", "/api/v1/academics/offerings/{id}", ["delete"]),
+    "teaching": ("/api/v1/academics/teaching", "/api/v1/academics/teaching/{id}", []),
+    "calendar": ("/api/v1/academics/calendar", "/api/v1/academics/calendar/{id}", []),
+    "bell": ("/api/v1/timetable/bell-schedules", "/api/v1/timetable/bell-schedules/{id}", []),
+    "version": ("/api/v1/timetable/versions", "/api/v1/timetable/versions/{id}", []),
 }
 COMMANDS = {
     "campuses/<uuid:pk>:archive": ("campus", "/api/v1/campuses/{id}:archive", {"reason": "x"}),
@@ -67,6 +108,24 @@ COMMANDS = {
         {"reason": "x"},
     ),
     "iam/assignments/<uuid:pk>:end": ("assignment", "/api/v1/iam/assignments/{id}:end", {}),
+    "academics/departments/<uuid:pk>:archive": (
+        "department",
+        "/api/v1/academics/departments/{id}:archive",
+        {"reason": "x"},
+    ),
+    r"^academics/years/(?P<pk>[0-9a-f-]{36}):(?P<command>make-current|add-term)$": (
+        "year",
+        "/api/v1/academics/years/{id}:make-current",
+        {},
+    ),
+    "academics/sections/<uuid:pk>/offerings": ("section", "/api/v1/academics/sections/{id}/offerings", {}),
+    "academics/teaching/<uuid:pk>:end": ("teaching", "/api/v1/academics/teaching/{id}:end", {}),
+    r"^timetable/versions/(?P<pk>[0-9a-f-]{36}):(?P<command>publish|copy)$": (
+        "version",
+        "/api/v1/timetable/versions/{id}:publish",
+        {},
+    ),
+    "timetable/versions/<uuid:pk>/slots": ("version", "/api/v1/timetable/versions/{id}/slots", {"slots": []}, "put"),
 }
 # Endpoints without object ids: covered by dedicated tests (named here for the coverage meta-test).
 NON_ID_ENDPOINTS = {
@@ -82,6 +141,11 @@ NON_ID_ENDPOINTS = {
     "billing/invoices": "tests/test_billing.py::test_tenant_billing_view_and_invoice_isolation",
     "billing/invoices/<uuid:pk>": "tests/test_billing.py::test_tenant_billing_view_and_invoice_isolation",
     "billing/plan-change-requests": "test_plan_change_requests_are_tenant_scoped",
+    "academics/me/teaching": "own teaching only (tests/test_academics.py::test_teacher_scopes_are_derived)",
+    "timetable/me": "own lessons only (tests/test_academics.py::test_teacher_sees_only_own_lessons)",
+    "academics/templates": "static catalog (no tenant data)",
+    "academics/teachers": "test_teacher_directory_is_tenant_scoped",
+    "academics/templates:apply": "tests/test_academics.py::test_templates_configure_three_reference_institutes",
 }
 COVERAGE = (
     {f"^{u[0][len('/api/v1/') :]}$" for u in DETAIL_RESOURCES.values()}
@@ -107,6 +171,11 @@ def test_every_tenant_endpoint_is_covered():
 @pytest.fixture
 def attack(world):
     objs = b_objects(world)
+    # The attacker's tenant has the same modules enabled, so requests pass the module gate and reach the lookup.
+    from yadunex.platform_core.modules import services as modules
+
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        modules.enable("timetable", with_dependencies=True)
     return world, objs, client_for(world.a_admin, institute_id=world.a.id)
 
 
@@ -119,7 +188,7 @@ def test_detail_read_and_write_of_other_tenant_returns_404(attack, resource):
     r = client.get(url)
     assert r.status_code == 404, f"{resource}: GET {r.status_code}"
     for method in writable:
-        r = getattr(client, method)(url, {"name": "pwned"}, format="json")
+        r = getattr(client, method)(url, {"name": "pwned"}, format="json") if method != "delete" else client.delete(url)
         assert r.status_code == 404, f"{resource}: {method.upper()} {r.status_code}"
     listed = client.get(list_url, {"page_size": 200}).data["data"]
     assert objs[resource] not in {str(x["id"]) for x in listed}
@@ -128,8 +197,8 @@ def test_detail_read_and_write_of_other_tenant_returns_404(attack, resource):
 @pytest.mark.parametrize("route", sorted(COMMANDS))
 def test_commands_on_other_tenant_objects_return_404(attack, route):
     world, objs, client = attack
-    resource, url, body = COMMANDS[route]
-    r = client.post(url.format(id=objs[resource]), body, format="json")
+    resource, url, body, *method = COMMANDS[route]
+    r = getattr(client, method[0] if method else "post")(url.format(id=objs[resource]), body, format="json")
     assert r.status_code == 404, f"{route}: {r.status_code}"
 
 
@@ -263,3 +332,24 @@ def test_plan_change_requests_are_tenant_scoped(world):
     a.post("/api/v1/billing/plan-change-requests", {"plan_code": "enterprise"}, format="json")
     b = client_for(world.b_admin, institute_id=world.b.id)
     assert b.get("/api/v1/billing/plan-change-requests").data["data"] == []
+
+
+def test_teacher_directory_is_tenant_scoped(world):
+    from tests.conftest import academic_setup
+
+    academic_setup(world.b, world.b_admin)
+    academic_setup(world.a, world.a_admin)
+    names = {
+        t["display_name"]
+        for t in client_for(world.a_admin, institute_id=world.a.id).get("/api/v1/academics/teachers").data["data"]
+    }
+    assert "teacher" in names and len(names) >= 1
+    b_ids = {
+        t["membership_id"]
+        for t in client_for(world.b_admin, institute_id=world.b.id).get("/api/v1/academics/teachers").data["data"]
+    }
+    a_ids = {
+        t["membership_id"]
+        for t in client_for(world.a_admin, institute_id=world.a.id).get("/api/v1/academics/teachers").data["data"]
+    }
+    assert not (a_ids & b_ids)

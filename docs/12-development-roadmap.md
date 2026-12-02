@@ -52,7 +52,8 @@ Platform foundation + SaaS + academics + admissions + students/guardians + facul
 |---|---|---|
 | P1 Discovery & Architecture | Done | This document set |
 | P2 Platform Foundation | Done (slice 1) | Tenancy + RLS, identity/MFA, RBAC, config, audit, module framework, platform API, web portal and console shells. Open items: self-registration approval, support-access grants, Celery/outbox delivery, OpenAPI annotations for APIViews. |
-| P3 SaaS Management | In review | Versioned plans, subscriptions and lifecycle, entitlements (modules, limits, metered, API rate), invoicing and manual payments, billing cycle, revenue metrics, console and portal UI. Open items: payment gateway (D2), tax provider per jurisdiction (D1), scheduler wiring (Celery beat), PDF invoices. |
+| P3 SaaS Management | Done | Versioned plans, subscriptions and lifecycle, entitlements (modules, limits, metered, API rate), invoicing and manual payments, billing cycle, revenue metrics, console and portal UI. Open items: payment gateway (D2), tax provider per jurisdiction (D1), scheduler wiring (Celery beat), PDF invoices. |
+| P4 Academic Foundation | In review | Departments, years/terms, programs/levels, subjects, curricula, sections, offerings, teaching assignments, rooms, calendar; timetable v1 with DB-enforced clash detection; scoped RBAC down to subject offerings with derived teacher scopes; K-12/college/coaching templates (exit criterion verified by test). Open items: assisted timetable generation, substitutions, per-student electives (needs P5 enrollment), year rollover and promotion (P5). |
 
 ## 3. Definition of Done (every module)
 1. Manifest complete (deps, permissions, features, settings, events, nav).

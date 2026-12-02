@@ -97,10 +97,19 @@ def enable(code: str, *, with_dependencies: bool = False) -> list[str]:
         raise DependencyConflict(
             f"Enable required modules first: {', '.join(missing)}", meta={"missing_dependencies": missing}
         )
+    if not order:
+        # Already enabled: still make sure template roles carry the module's defaults (idempotent). Covers
+        # modules enabled before their permissions existed (e.g. catalog placeholders enabled in Phase 2).
+        from yadunex.platform_core.rbac.services import grant_module_defaults
+
+        grant_module_defaults(code)
     for c in order:
         if not is_entitled(c):
             raise ModuleNotEntitled(f"Module '{c}' is not in your subscription")
         _set_status(c, TenantModule.Status.ENABLED)
+        from yadunex.platform_core.rbac.services import grant_module_defaults
+
+        grant_module_defaults(c)
         audit.record("module.enable", "modules.tenant_module", c)
     return order
 
@@ -138,3 +147,21 @@ def tenant_catalog() -> list[dict]:
         }
         for m in registry.all()
     ]
+
+
+def sync_module_defaults_all_tenants() -> int:
+    """Grant every enabled module's default permissions to template roles in every tenant (idempotent).
+    Run after deploying a release that adds permissions to existing modules (`manage.py sync_catalog`)."""
+    from yadunex.platform_core.common.context import tenant_context
+    from yadunex.platform_core.rbac.services import grant_module_defaults
+    from yadunex.platform_core.tenancy.models import Institute
+
+    added = 0
+    for tenant_id in Institute.objects.values_list("id", flat=True):
+        with tenant_context(tenant_id):
+            for code in TenantModule.objects.filter(status=TenantModule.Status.ENABLED).values_list(
+                "module_code", flat=True
+            ):
+                if code in {m.code for m in registry.all() if m.implemented}:
+                    added += grant_module_defaults(code)
+    return added

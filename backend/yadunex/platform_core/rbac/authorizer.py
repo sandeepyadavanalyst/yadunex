@@ -16,8 +16,39 @@ from django.utils import timezone
 
 from yadunex.platform_core.common.context import TenantContext
 
+from .scopes import ScopeTarget, covers
+
 ALL = "ALL"
+NONE = "NONE"
 CACHE_TTL = 300
+
+
+def _or(a, b):
+    if a == ALL or b == ALL:
+        return ALL
+    if a == NONE:
+        return b
+    if b == NONE:
+        return a
+    return a | b
+
+
+def _and(a, b):
+    if a == NONE or b == NONE:
+        return NONE
+    if a == ALL:
+        return b
+    if b == ALL:
+        return a
+    return a & b
+
+
+def _not(a):
+    if a == ALL:
+        return NONE
+    if a == NONE:
+        return ALL
+    return ~a
 
 
 @dataclass(frozen=True)
@@ -84,24 +115,15 @@ class Authorizer:
         return cls(ctx.tenant_id, ctx.membership_id, grants)
 
     # --- evaluation -----------------------------------------------------------------------------
-    @staticmethod
-    def _covers(grant: Grant, campus_id) -> bool:
-        if grant.scope_type == "institute":
-            return True
-        if grant.scope_type == "campus":
-            return campus_id is not None and grant.scope_id == str(campus_id)
-        # org_unit/program/section/subject_offering/self/linked are resolved by module record policies.
-        return False
-
-    def allows(self, code: str, campus_id=None) -> bool:
+    def _relevant(self, code: str) -> list[Grant]:
         now = timezone.now()
-        relevant = [
-            g
-            for g in self.grants
-            if pattern_matches(g.pattern, code)
-            and self._covers(g, campus_id)
-            and (g.expires_at is None or g.expires_at > now)
+        return [
+            g for g in self.grants if pattern_matches(g.pattern, code) and (g.expires_at is None or g.expires_at > now)
         ]
+
+    def allows(self, code: str, campus_id=None, *, target: ScopeTarget | None = None) -> bool:
+        target = target or ScopeTarget.of_campus(campus_id)
+        relevant = [g for g in self._relevant(code) if covers(g.scope_type, g.scope_id, target)]
         for source in ("user", "role"):
             effects = {g.effect for g in relevant if g.source == source}
             if "deny" in effects:
@@ -109,6 +131,42 @@ class Authorizer:
             if "allow" in effects:
                 return True
         return False
+
+    def query_filter(self, code: str, fields: dict[str, str]):
+        """Translate grants into a queryset filter that applies EXACTLY the same precedence as `allows`:
+
+            visible = ~UserDeny & (UserAllow | (RoleAllow & ~RoleDeny))
+
+        `fields` maps scope types to ORM lookups on the queried model, e.g.
+        {"campus": "campus_id", "section": "id", "org_unit": "program_level__program__org_unit__path"}.
+        Returns ALL, NONE or a Q.
+        """
+        grants = self._relevant(code)
+
+        def expr(source: str, effect: str):
+            out = NONE
+            for g in grants:
+                if g.source != source or g.effect != effect:
+                    continue
+                if g.scope_type == "institute":
+                    return ALL
+                lookup = fields.get(g.scope_type)
+                if lookup is None:
+                    continue
+                q = (
+                    Q(**{f"{lookup}__contains": f"/{g.scope_id}/"})
+                    if g.scope_type == "org_unit"
+                    else Q(**{lookup: g.scope_id})
+                )
+                out = _or(out, q)
+            return out
+
+        ud, ua = expr("user", "deny"), expr("user", "allow")
+        rd, ra = expr("role", "deny"), expr("role", "allow")
+        return _and(_not(ud), _or(ua, _and(ra, _not(rd))))
+
+    def has_any_allow(self, code: str) -> bool:
+        return any(g.effect == "allow" for g in self._relevant(code))
 
     def campus_ids(self) -> list[str]:
         if self._campus_ids is None:
@@ -125,7 +183,8 @@ class Authorizer:
         return allowed
 
     def allows_anywhere(self, code: str) -> bool:
-        return self.allows(code, None) or any(self.allows(code, c) for c in self.campus_ids())
+        probe = {t: t for t in ("campus", "org_unit", "program", "section", "subject_offering")}
+        return self.query_filter(code, probe) != NONE
 
     def effective_codes(self, catalog_codes) -> list[str]:
         return sorted(c for c in catalog_codes if self.allows_anywhere(c))

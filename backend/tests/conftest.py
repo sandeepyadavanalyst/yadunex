@@ -177,3 +177,53 @@ def totp_now():
         return pyotp.TOTP(secret).now()
 
     return _code
+
+
+def academic_setup(institute, admin_user, template="k12"):
+    """Apply an institute template and add one teacher + timetable to it (trusted test setup)."""
+    from yadunex.modules.academics import services as academics
+    from yadunex.modules.academics.models import Section, SubjectOffering
+    from yadunex.modules.academics.templates import apply_template
+    from yadunex.modules.timetable import services as timetable
+    from yadunex.modules.timetable.models import PeriodTemplate
+    from yadunex.platform_core.common.context import tenant_context
+
+    with tenant_context(institute.id, user_id=admin_user.id):
+        apply_template(template)
+    teacher, teacher_m = invite(institute, admin_user, f"teacher@{institute.slug}.test", member_type="faculty")
+    with tenant_context(institute.id, user_id=admin_user.id):
+        section = Section.objects.order_by("name").first()
+        room = academics.create_room(campus_id=section.campus_id, code="R101", name="Room 101", capacity=40)
+        offering = SubjectOffering.objects.filter(section=section).order_by("subject__code").first()
+        ta = academics.assign_teacher(offering, membership_id=teacher_m.id)
+        bell = PeriodTemplate.objects.get(campus_id=section.campus_id)
+        version = timetable.create_version(
+            campus_id=section.campus_id,
+            academic_year_id=section.academic_year_id,
+            period_template_id=bell.id,
+            name="Main timetable",
+        )
+        first_period = bell.periods.filter(is_break=False).first()
+        timetable.save_slots(
+            version,
+            [
+                {
+                    "day_of_week": 1,
+                    "period_id": first_period.id,
+                    "section_id": section.id,
+                    "offering_id": offering.id,
+                    "room_id": room.id,
+                }
+            ],
+        )
+    return {
+        "section": section,
+        "offering": offering,
+        "room": room,
+        "teacher": teacher,
+        "teacher_m": teacher_m,
+        "ta": ta,
+        "bell": bell,
+        "version": version,
+        "period": first_period,
+    }

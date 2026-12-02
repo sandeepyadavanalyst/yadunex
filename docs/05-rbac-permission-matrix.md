@@ -190,3 +190,12 @@ Platform permissions use the `platform.<resource>.<action>` namespace and are ev
 4. Derived faculty scopes appear and disappear with teaching assignment changes.
 5. Last-admin lock-out protection holds.
 6. The effective-permissions endpoint matches the server decisions, checked by property-based tests that compare UI-exposed permissions with guard outcomes.
+
+## 7. Implementation notes (Phase 4)
+
+- **Scope registry** (`platform_core/rbac/scopes.py`): core knows `institute` and `campus`. Modules register their own scope types: `department` registers `org_unit`; `academics` registers `program`, `section` and `subject_offering`. Core never imports a business module.
+- **Coverage:** each record exposes a `ScopeTarget` (campus, org-unit path, program, section, offering). A grant covers a target if it is at the same node or an ancestor. An org-unit grant covers the whole subtree via materialised paths. A campus grant covers everything on that campus.
+- **Lists use exactly the same rules as single records.** `Authorizer.query_filter()` compiles grants into `~UserDeny & (UserAllow | (RoleAllow & ~RoleDeny))`. A property test compares it with `allows()` over random grant sets.
+- **Catalogue data** (programs, subjects, years, departments, calendar) can be read by anyone holding the view permission at any scope. Writes are checked at the record's scope.
+- **Derived assignments:** teaching an offering gives the configured teacher role (`academics.teacher_role_code`, default `faculty`) at `subject_offering` scope. Class-teaching a section gives it at `section` scope. These are kept in sync automatically (`source = derived`).
+- **Module enable hook:** enabling a module grants its default permissions to template-derived roles. Explicit grants and denies already on a role are never overwritten.

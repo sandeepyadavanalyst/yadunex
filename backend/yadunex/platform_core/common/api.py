@@ -53,25 +53,49 @@ class TenantAPIMixin(ContextCleanupMixin):
         if not self.authz.allows(code, campus_id):
             raise PermissionDeniedError()
 
-    def scope_queryset(self, qs, code: str):
-        from yadunex.platform_core.rbac.authorizer import ALL
+    #: scope type -> ORM lookup on this view's model (see Authorizer.query_filter). Views that only know
+    #: their campus can keep setting `campus_field`.
+    scope_fields: dict[str, str] | None = None
 
-        if self.campus_field is None:
+    #: Shared reference data (programs, subjects, years…): readable by anyone holding the view permission at
+    #: ANY scope; writes are still checked against the record's exact scope.
+    catalog: bool = False
+
+    def get_scope_fields(self) -> dict[str, str] | None:
+        if self.scope_fields is not None:
+            return self.scope_fields
+        return {"campus": self.campus_field} if self.campus_field else None
+
+    def scope_queryset(self, qs, code: str):
+        from yadunex.platform_core.rbac.authorizer import ALL, NONE
+
+        if self.catalog:
+            if not self.authz.allows_anywhere(code):
+                raise PermissionDeniedError()
+            return qs
+        fields = self.get_scope_fields()
+        if fields is None:  # institute-level resource
             if not self.authz.allows(code, None):
                 raise PermissionDeniedError()
             return qs
-        allowed = self.authz.allowed_campuses(code)
-        if allowed != ALL and not allowed:
-            raise PermissionDeniedError()
-        if allowed != ALL:
-            qs = qs.filter(**{f"{self.campus_field}__in": list(allowed)})
+        visible = self.authz.query_filter(code, fields)
+        if visible == NONE:
+            if not self.authz.has_any_allow(code):
+                raise PermissionDeniedError()
+            return qs.none()
+        if visible != ALL:
+            qs = qs.filter(visible).distinct()
         active_campus = self.request.headers.get("X-Campus-Id")
-        if active_campus:  # narrows, never widens
+        if active_campus and "campus" in fields:  # narrows, never widens
             try:
-                qs = qs.filter(**{self.campus_field: active_campus})
+                qs = qs.filter(**{fields["campus"]: active_campus})
             except Exception:  # noqa: BLE001 - malformed id → empty result
                 qs = qs.none()
         return qs
+
+    def require_target(self, code: str, target) -> None:
+        if not self.authz.allows(code, target=target):
+            raise PermissionDeniedError()
 
 
 class TenantViewSet(TenantAPIMixin, viewsets.GenericViewSet):

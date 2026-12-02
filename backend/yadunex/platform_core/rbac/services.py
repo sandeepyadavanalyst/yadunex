@@ -16,7 +16,6 @@ from .authorizer import Authorizer, pattern_matches
 from .models import Permission, Role, RoleAssignment, RolePermission, RoleTemplate, UserPermissionOverride
 from .templates import TEMPLATES, template_permissions
 
-SUPPORTED_SCOPES = ("institute", "campus")  # further scopes arrive with the academic modules (P4)
 ADMIN_ROLE = "institute_admin"
 
 
@@ -93,6 +92,21 @@ def provision_tenant_roles() -> dict[str, Role]:
     return roles
 
 
+def grant_module_defaults(module_code: str) -> int:
+    """Module tenant-initialization (FR-MOD-002): give template-derived roles the module's default permissions.
+    Roles were cloned at onboarding, possibly before the module existed; explicit grants (incl. denies) win."""
+    manifest = registry.get(module_code)
+    added = 0
+    for perm in manifest.permissions:
+        for role in Role.objects.filter(code__in=perm.default_roles, template__isnull=False, is_locked=False):
+            if not RolePermission.objects.filter(role=role, permission_code=perm.code).exists():
+                RolePermission.objects.create(role=role, tenant_id=role.tenant_id, permission_code=perm.code)
+                added += 1
+    if added:
+        bump_rbac_version()
+    return added
+
+
 # --- roles ------------------------------------------------------------------------------------
 @transaction.atomic
 def create_role(*, code: str, name: str, description: str = "", permissions: list[dict]) -> Role:
@@ -150,31 +164,35 @@ def _replace_grants(role: Role, permissions: list[dict]) -> None:
 
 
 # --- assignments ------------------------------------------------------------------------------
-def _validate_scope(scope_type: str, scope_id) -> None:
-    from yadunex.platform_core.tenancy.models import Campus
+def _validate_scope(scope_type: str, scope_id):
+    """Returns the ScopeTarget of the scope node (tenant-scoped lookup: other tenants' ids are "not found")."""
+    from .scopes import resolve, supported_scopes
 
-    if scope_type not in SUPPORTED_SCOPES:
+    if scope_type not in supported_scopes():
         raise ValidationFailed(
             errors=[
                 {
                     "field": "scope_type",
                     "code": "unsupported",
-                    "message": f"Supported scopes: {', '.join(SUPPORTED_SCOPES)}",
+                    "message": f"Supported scopes: {', '.join(supported_scopes())}",
                 }
             ]
         )
-    if scope_type == "institute" and scope_id is not None:
-        raise ValidationFailed(errors=[{"field": "scope_id", "code": "invalid", "message": "Must be empty"}])
-    # Campus lookup is tenant-scoped (manager + RLS): another institute's campus id is "not found".
-    if scope_type == "campus" and (scope_id is None or not Campus.objects.filter(id=scope_id).exists()):
-        raise ValidationFailed(errors=[{"field": "scope_id", "code": "not_found", "message": "Campus not found"}])
+    if scope_type == "institute":
+        if scope_id is not None:
+            raise ValidationFailed(errors=[{"field": "scope_id", "code": "invalid", "message": "Must be empty"}])
+        return resolve("institute", None)
+    target = resolve(scope_type, scope_id) if scope_id is not None else None
+    if target is None:
+        raise ValidationFailed(errors=[{"field": "scope_id", "code": "not_found", "message": "Scope not found"}])
+    return target
 
 
-def ensure_can_grant(actor: Authorizer | None, role: Role, campus_id) -> None:
-    """Privilege-escalation guard: you cannot hand out permissions you do not hold yourself."""
+def ensure_can_grant(actor: Authorizer | None, role: Role, target) -> None:
+    """Privilege-escalation guard: you cannot hand out permissions you do not hold yourself, at that scope."""
     if actor is None:  # trusted platform/system path
         return
-    if not actor.allows("iam.assignment.assign", campus_id):
+    if not actor.allows("iam.assignment.assign", target=target):
         raise PermissionDeniedError()
     for code, effect in role.grants.values_list("permission_code", "effect"):
         if effect != "allow":
@@ -182,7 +200,7 @@ def ensure_can_grant(actor: Authorizer | None, role: Role, campus_id) -> None:
         if "*" in code:
             if not actor.allows("iam.role.configure", None):
                 raise PermissionDeniedError("Only institute-level role administrators can grant wildcard roles")
-        elif not actor.allows(code, campus_id):
+        elif not actor.allows(code, target=target):
             raise PermissionDeniedError(f"You cannot grant '{code}' because you do not hold it")
 
 
@@ -190,8 +208,8 @@ def ensure_can_grant(actor: Authorizer | None, role: Role, campus_id) -> None:
 def assign_role(
     *, membership, role: Role, scope_type: str, scope_id=None, actor: Authorizer | None, source: str = "manual"
 ) -> RoleAssignment:
-    _validate_scope(scope_type, scope_id)
-    ensure_can_grant(actor, role, scope_id if scope_type == "campus" else None)
+    target = _validate_scope(scope_type, scope_id)
+    ensure_can_grant(actor, role, target)
     existing = RoleAssignment.objects.filter(
         membership=membership, role=role, scope_type=scope_type, scope_id=scope_id, valid_to__isnull=True
     ).first()
@@ -224,8 +242,11 @@ def assign_role(
 
 @transaction.atomic
 def end_assignment(assignment: RoleAssignment, *, actor: Authorizer | None) -> RoleAssignment:
-    campus_id = assignment.scope_id if assignment.scope_type == "campus" else None
-    if actor is not None and not actor.allows("iam.assignment.assign", campus_id):
+    from .scopes import resolve
+
+    target = resolve(assignment.scope_type, assignment.scope_id)
+    campus_id = target.campus_id if target else None
+    if actor is not None and (target is None or not actor.allows("iam.assignment.assign", target=target)):
         raise PermissionDeniedError()
     if assignment.valid_to is not None:
         return assignment
@@ -262,11 +283,11 @@ def create_override(
     actor: Authorizer,
 ) -> UserPermissionOverride:
     validate_permission_codes([permission_code])
-    _validate_scope(scope_type, scope_id)
-    campus_id = scope_id if scope_type == "campus" else None
-    if not actor.allows("iam.override.configure", campus_id):
+    target = _validate_scope(scope_type, scope_id)
+    campus_id = target.campus_id
+    if not actor.allows("iam.override.configure", target=target):
         raise PermissionDeniedError()
-    if effect == "allow" and not actor.allows(permission_code, campus_id):
+    if effect == "allow" and not actor.allows(permission_code, target=target):
         raise PermissionDeniedError("You cannot grant a permission you do not hold")
     if effect == "deny" and membership.assignments.filter(role__code=ADMIN_ROLE, valid_to__isnull=True).exists():
         perm = Permission.objects.filter(code=permission_code).first()

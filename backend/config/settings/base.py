@@ -27,6 +27,10 @@ INSTALLED_APPS = [
     "yadunex.platform_core.audit",
     "yadunex.platform_core.billing",
     "yadunex.platform_core.modules",
+    # Business modules (each replaces its catalog placeholder with a full manifest)
+    "yadunex.modules.department",
+    "yadunex.modules.academics",
+    "yadunex.modules.timetable",
 ]
 
 MIDDLEWARE = [
