@@ -2,9 +2,9 @@
 
 An enterprise multi-institute Educational ERP SaaS platform.
 
-**Current phase:** Phase 2, Platform Foundation (backend slice 1 + web portal and platform console shells). The architecture pack is in [docs/00-REVIEW-SUMMARY.md](docs/00-REVIEW-SUMMARY.md); the backend and its tenant-isolation model are described in [backend/README.md](backend/README.md).
+**Current phase:** Phase 5, People Management (admissions, students, guardians, faculty and staff, and the mobile app shell). Phases 2–4 are merged. The architecture pack is in [docs/00-REVIEW-SUMMARY.md](docs/00-REVIEW-SUMMARY.md); phase status is in [docs/12-development-roadmap.md](docs/12-development-roadmap.md) §2; the backend and its tenant-isolation model are described in [backend/README.md](backend/README.md).
 
-Planned repository layout (ADR-010):
+Repository layout (ADR-010):
 
 ```
 backend/        Django + DRF modular monolith
@@ -26,6 +26,7 @@ uv run python manage.py runserver                       # API on :8000
 pnpm install
 pnpm dev:admin                                          # Super Admin console on :3001
 pnpm dev:web                                            # Institute web portal on :3000
+EXPO_PUBLIC_API_URL=http://<your-LAN-IP>:8000 pnpm --filter @yadunex/mobile start   # mobile app (Expo)
 ```
 
 | App | Path | Notes |

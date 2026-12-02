@@ -299,6 +299,30 @@ try {
   expect((await parentStatus("/bff/academics/sections")) === 403, "a guardian is not staff");
   step("guardian signed in and sees exactly their two children");
 
+  // ---------------- Native app token flow (the mobile shell's session client, real backend) ----------------
+  const { createSessionClient, memoryStore } = await import("../packages/api-client/src/session.ts");
+  const keychain = memoryStore();
+  const phone = createSessionClient({ baseUrl: "http://127.0.0.1:8000", store: keychain, clientType: "android", deviceName: "E2E phone" });
+  const signed = await phone.login("ravi@parents.test", "Ravi-Parent-Pass-1!");
+  expect(signed.kind === "signed_in" && signed.instituteId === null && signed.memberships.length === 1, "one membership, unbound");
+  await phone.switchInstitute(signed.memberships[0].institute_id);
+  const kids = (await phone.get("students/me")).data.map((s) => s.profile.display_name).sort();
+  expect(JSON.stringify(kids) === JSON.stringify(["Isha Rao", "Kabir Rao"]), `phone sees both children: ${kids}`);
+  expect((await phone.get("me/context")).client.type === "android", "session labelled as android");
+  const firstRefresh = keychain.value.refreshToken;
+  await Promise.all([phone.refresh(), phone.refresh(), phone.refresh()]); // one rotation, not three
+  expect(keychain.value.refreshToken !== firstRefresh, "refresh token rotated");
+  expect((await phone.get("students/me")).data.length === 2, "still signed in after concurrent refreshes");
+  await phone.logout();
+  expect(keychain.value === null, "logout clears the keychain");
+  const replay = await fetch("http://127.0.0.1:8000/api/v1/auth/refresh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: firstRefresh }),
+  });
+  expect(replay.status === 401, "retired refresh token is dead after logout");
+  step("native client: bearer sign-in, institute switch, single-flight refresh rotation, logout revokes");
+
   // ---------------- Security checks from the browser ----------------
   const status = (path, init) => web.evaluate(async ([p, i]) => (await fetch(p, i)).status, [path, init]);
   expect((await status("/bff/platform/dashboard")) === 404, "portal BFF must not proxy the platform API");

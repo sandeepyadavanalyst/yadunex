@@ -13,3 +13,7 @@ e2e/out/
 backend/config/settings/e2e_local.py
 *.tsbuildinfo
 next-env.d.ts
+
+# Expo
+.expo/
+apps/mobile/dist/

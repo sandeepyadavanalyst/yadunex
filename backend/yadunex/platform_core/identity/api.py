@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -192,6 +193,10 @@ class MeContextView(_Authed):
             },
             "memberships": memberships_for_user(user),
             "institute": None,
+            "client": {
+                "type": request.auth_session.client_type,
+                "min_app_version": settings.YX_AUTH["MIN_APP_VERSION"] or None,
+            },
         }
         ctx = get_current()
         if ctx is not None:

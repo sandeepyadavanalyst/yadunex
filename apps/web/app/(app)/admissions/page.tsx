@@ -78,12 +78,19 @@ function ApplicationPanel({ app, onClose, onChanged }: { app: ApplicationRow; on
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const ro = !!me.institute?.read_only;
+  // One action at a time: a second click while one is in flight could land out of order and
+  // leave the panel showing a stale status.
+  const [busy, setBusy] = useState(false);
   const act = async (action: string, body: object = {}) => {
+    if (busy) return;
+    setBusy(true);
     setError(null);
     try {
       await onChanged(await api.post<ApplicationRow>(`/admissions/applications/${app.id}:${action}`, body));
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      setBusy(false);
     }
   };
   const open = ["submitted", "under_review"].includes(app.status);
@@ -104,7 +111,7 @@ function ApplicationPanel({ app, onClose, onChanged }: { app: ApplicationRow; on
         {app.student_id ? <Link className="text-brand underline" href={`/students/${app.student_id}`}>Open student record</Link> : null}
         {!ro ? (
           <div className="flex flex-col gap-3 border-t border-border pt-3">
-            {app.status === "submitted" && can("admissions.application.update") ? <Button variant="secondary" onClick={() => void act("review")}>Start review</Button> : null}
+            {app.status === "submitted" && can("admissions.application.update") ? <Button variant="secondary" disabled={busy} onClick={() => void act("review")}>Start review</Button> : null}
             {open && can("admissions.application.approve") ? (
               <div className="flex items-end gap-2">
                 <div className="flex-1"><Field label="Offer a seat in">{(p) => (
@@ -112,16 +119,16 @@ function ApplicationPanel({ app, onClose, onChanged }: { app: ApplicationRow; on
                     <option value="">Choose section…</option>
                     {(sections.data?.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </Select>)}</Field></div>
-                <Button disabled={!sectionId} onClick={() => void act("offer", { section_id: sectionId })}>Offer seat</Button>
+                <Button disabled={busy || !sectionId} onClick={() => void act("offer", { section_id: sectionId })}>Offer seat</Button>
               </div>
             ) : null}
             {["offered", "accepted"].includes(app.status) && can("admissions.application.approve") ? (
-              <Button onClick={() => void act("enroll", { invite_guardians: true })}>Enroll student &amp; invite guardians</Button>
+              <Button disabled={busy} onClick={() => void act("enroll", { invite_guardians: true })}>Enroll student &amp; invite guardians</Button>
             ) : null}
             {["submitted", "under_review", "offered"].includes(app.status) && can("admissions.application.approve") ? (
               <div className="flex items-end gap-2">
                 <div className="flex-1"><Field label="Rejection reason">{(p) => <Input {...p} value={note} onChange={(e) => setNote(e.target.value)} />}</Field></div>
-                <Button variant="danger" disabled={!note.trim()} onClick={() => void act("reject", { note })}>Reject</Button>
+                <Button variant="danger" disabled={busy || !note.trim()} onClick={() => void act("reject", { note })}>Reject</Button>
               </div>
             ) : null}
           </div>

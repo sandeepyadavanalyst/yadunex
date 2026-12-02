@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "YADUNEX",
+    "slug": "yadunex",
+    "scheme": "yadunex",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": { "bundleIdentifier": "app.yadunex.mobile", "supportsTablet": true },
+    "android": { "package": "app.yadunex.mobile", "allowBackup": false },
+    "plugins": ["expo-secure-store"],
+    "extra": { "apiUrl": "https://api.yadunex.app" }
+  }
+}

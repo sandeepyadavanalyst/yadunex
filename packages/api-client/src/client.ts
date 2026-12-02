@@ -1,8 +1,10 @@
 import type { Problem } from "./types";
 
 export class ApiError extends Error {
-  constructor(public readonly problem: Problem) {
+  readonly problem: Problem;
+  constructor(problem: Problem) {
     super(problem.detail || problem.title);
+    this.problem = problem;
   }
   get status() {
     return this.problem.status;
@@ -15,6 +17,13 @@ export class ApiError extends Error {
     for (const e of this.problem.errors ?? []) out[e.field ?? "_"] = e.message;
     return out;
   }
+}
+
+/** Normalises any error body into an RFC 7807 problem. */
+export function toProblem(status: number, statusText: string, data: unknown): Problem {
+  return data && typeof data === "object" && "code" in data
+    ? (data as Problem)
+    : { type: "about:blank", title: "Error", status, code: "ERROR", detail: statusText, request_id: "" };
 }
 
 export interface ClientOptions {
@@ -53,11 +62,7 @@ export function createClient(opts: ClientOptions) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (res.status === 401 && (data as { code?: string })?.code !== "MFA_REQUIRED") opts.onUnauthorized?.();
-      const problem: Problem =
-        data && typeof data === "object" && "code" in data
-          ? (data as Problem)
-          : { type: "about:blank", title: "Error", status: res.status, code: "ERROR", detail: res.statusText, request_id: "" };
-      throw new ApiError(problem);
+      throw new ApiError(toProblem(res.status, res.statusText, data));
     }
     return data as T;
   }
