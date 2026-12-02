@@ -5,7 +5,10 @@ from django.urls import path, re_path
 from rest_framework.routers import SimpleRouter
 
 from yadunex.modules.academics import api as academics_api
+from yadunex.modules.admissions import api as admissions_api
 from yadunex.modules.department import api as department_api
+from yadunex.modules.faculty import api as faculty_api
+from yadunex.modules.students import api as students_api
 from yadunex.modules.timetable import api as timetable_api
 from yadunex.platform_core.audit.api import AuditLogViewSet
 from yadunex.platform_core.billing import api as billing_api
@@ -33,6 +36,13 @@ router.register("academics/teaching", academics_api.TeachingViewSet, basename="t
 router.register("academics/calendar", academics_api.CalendarViewSet, basename="calendar-event")
 router.register("timetable/bell-schedules", timetable_api.PeriodTemplateViewSet, basename="period-template")
 router.register("timetable/versions", timetable_api.VersionViewSet, basename="timetable-version")
+router.register("students/students", students_api.StudentViewSet, basename="student")
+router.register("students/guardians", students_api.GuardianViewSet, basename="guardian")
+router.register("students/transfers", students_api.TransferViewSet, basename="transfer")
+router.register("admissions/cycles", admissions_api.CycleViewSet, basename="admission-cycle")
+router.register("admissions/applications", admissions_api.ApplicationViewSet, basename="application")
+router.register("people/faculty", faculty_api.FacultyViewSet, basename="faculty")
+router.register("people/staff", faculty_api.StaffViewSet, basename="staff")
 
 # Auth endpoints manage their own transactions so failure bookkeeping (lockout counters, token-reuse
 # revocation) is committed even when the request returns an error.
@@ -85,5 +95,30 @@ urlpatterns = [
     ),
     path("timetable/versions/<uuid:pk>/slots", timetable_api.VersionSlotsView.as_view()),
     path("timetable/me", timetable_api.MyTimetableView.as_view()),
+    re_path(
+        r"^students/students/(?P<pk>[0-9a-f-]{36}):(?P<command>withdraw|enroll|invite-login)$",
+        students_api.StudentCommandView.as_view(),
+    ),
+    path("students/students/<uuid:pk>/guardians", students_api.StudentGuardiansView.as_view()),
+    path("students/guardian-links/<uuid:pk>", students_api.GuardianLinkView.as_view()),
+    path("students/guardian-links/<uuid:pk>:remove", students_api.GuardianLinkView.as_view()),
+    path("students/guardians/<uuid:pk>:invite-login", students_api.GuardianInviteView.as_view()),
+    re_path(
+        r"^students/transfers/(?P<pk>[0-9a-f-]{36}):(?P<decision>approve|reject)$",
+        students_api.TransferDecisionView.as_view(),
+    ),
+    path("students/promotions", students_api.PromotionView.as_view()),
+    re_path(r"^students/imports:(?P<mode>preview|commit)$", students_api.ImportView.as_view()),
+    path("students/me", students_api.MyStudentsView.as_view()),
+    re_path(
+        r"^admissions/cycles/(?P<pk>[0-9a-f-]{36}):(?P<status>open|closed|draft)$",
+        admissions_api.CycleStatusView.as_view(),
+    ),
+    re_path(
+        r"^admissions/applications/(?P<pk>[0-9a-f-]{36}):(?P<action>review|offer|accept|reject|withdraw|enroll)$",
+        admissions_api.ApplicationActionView.as_view(),
+    ),
+    path("public/admissions/<slug:slug>", admissions_api.PublicCyclesView.as_view()),
+    path("public/admissions/<slug:slug>/cycles/<uuid:cycle_id>/applications", admissions_api.PublicApplyView.as_view()),
     *router.urls,
 ]

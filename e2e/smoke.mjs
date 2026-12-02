@@ -222,6 +222,107 @@ try {
   await web.screenshot({ path: `${OUT}/12-portal-timetable-published.png`, fullPage: true });
   step("timetable published; the teacher's own week is shown");
 
+  // ---------------- People: admission → enrollment → guardian with two children (Phase 5) ----------------
+  await web.goto(`${WEB}/settings/modules`);
+  await web.getByRole("row", { name: /Admission & Enrollment/ }).getByRole("button", { name: "Enable" }).click();
+  await web.getByText("Admission & Enrollment enabled.").waitFor();
+  await web.goto(`${WEB}/admissions`);
+  await web.getByRole("button", { name: "New admission cycle" }).click();
+  const cyc = web.getByRole("dialog");
+  await cyc.getByLabel("Cycle name").fill("2027 intake");
+  await cyc.getByLabel("Campus").selectOption({ label: "Main Campus" });
+  const closes = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
+  await cyc.getByLabel("Closes").fill(closes);
+  await cyc.getByLabel("Grade 1", { exact: true }).check();
+  await cyc.getByLabel("Extra question (optional)").fill("Previous school");
+  await cyc.getByRole("button", { name: "Create" }).click();
+  await web.getByRole("row", { name: /2027 intake/ }).getByRole("button", { name: "Open" }).click();
+  await web.getByRole("row", { name: /2027 intake/ }).getByText("accepting").waitFor();
+  step("admission cycle created and opened");
+
+  const applicant = await (await browser.newContext({ viewport: { width: 1000, height: 900 } })).newPage();
+  await applicant.goto(`${WEB}/apply/sunrise`);
+  await applicant.getByLabel("Applying for").selectOption({ index: 1 });
+  await applicant.getByLabel("Student first name").fill("Kabir");
+  await applicant.getByLabel("Student last name").fill("Rao");
+  await applicant.getByLabel("Date of birth").fill("2020-04-02");
+  await applicant.getByLabel("Guardian first name").fill("Ravi");
+  await applicant.getByLabel("Guardian last name").fill("Rao");
+  await applicant.getByLabel("Guardian email").fill("ravi@parents.test");
+  await applicant.getByLabel("Relationship").selectOption("father");
+  await applicant.getByLabel("Previous school").fill("Little Steps");
+  await applicant.screenshot({ path: `${OUT}/13-public-application.png`, fullPage: true });
+  await applicant.getByRole("button", { name: "Submit application" }).click();
+  await applicant.getByText(/Your application number is/).waitFor();
+  step("member of the public applied without an account");
+
+  await web.goto(`${WEB}/admissions`);
+  await web.getByRole("button", { name: /^APP\// }).first().click();
+  const appDialog = web.getByRole("dialog");
+  await appDialog.getByRole("button", { name: "Start review" }).click();
+  await appDialog.getByLabel("Offer a seat in").selectOption({ label: "Grade 1 A" });
+  await appDialog.getByRole("button", { name: "Offer seat" }).click();
+  await appDialog.getByRole("button", { name: /Enroll student/ }).click();
+  await appDialog.getByRole("link", { name: "Open student record" }).click();
+  await web.getByRole("heading", { name: "Kabir Rao" }).waitFor();
+  await web.getByText(/Grade 1 A \(/).waitFor();
+  await web.screenshot({ path: `${OUT}/14-portal-student.png` });
+  step("application reviewed, offered and enrolled: student record created in Grade 1 A");
+
+  await web.goto(`${WEB}/students`);
+  await web.getByRole("button", { name: "Add student" }).click();
+  const sib = web.getByRole("dialog");
+  await sib.getByLabel("First name", { exact: true }).fill("Isha");
+  await sib.getByLabel("Last name", { exact: true }).fill("Rao");
+  await sib.getByLabel("Section").selectOption({ label: "Grade 2 A" });
+  await sib.getByLabel("Guardian first name").fill("Ravi");
+  await sib.getByLabel("Guardian email").fill("ravi@parents.test");
+  await sib.getByLabel("Relationship").selectOption("father");
+  await sib.getByRole("button", { name: "Create" }).click();
+  await web.getByText("2 children here").waitFor();
+  step("sibling added; the existing guardian is reused");
+
+  const parent = await (await browser.newContext({ viewport: { width: 1360, height: 860 } })).newPage();
+  await parent.goto(`${WEB}/accept-invite?token=${encodeURIComponent(inviteToken("ravi@parents.test"))}`);
+  await parent.getByLabel("Password").fill("Ravi-Parent-Pass-1!");
+  await parent.getByRole("button", { name: "Accept invitation" }).click();
+  await parent.getByText("You're in").waitFor();
+  await parent.goto(`${WEB}/login`);
+  await parent.getByLabel("Email or phone").fill("ravi@parents.test");
+  await parent.getByLabel("Password").fill("Ravi-Parent-Pass-1!");
+  await parent.getByRole("button", { name: "Sign in" }).click();
+  await parent.getByText("My children").waitFor();
+  await parent.getByRole("link", { name: "Kabir Rao" }).waitFor();
+  await parent.getByRole("link", { name: "Isha Rao" }).waitFor();
+  await parent.screenshot({ path: `${OUT}/15-guardian-children.png` });
+  const parentStatus = (p) => parent.evaluate(async (u) => (await fetch(u)).status, p);
+  expect((await parentStatus("/bff/academics/sections")) === 403, "a guardian is not staff");
+  step("guardian signed in and sees exactly their two children");
+
+  // ---------------- Native app token flow (the mobile shell's session client, real backend) ----------------
+  const { createSessionClient, memoryStore } = await import("../packages/api-client/src/session.ts");
+  const keychain = memoryStore();
+  const phone = createSessionClient({ baseUrl: "http://127.0.0.1:8000", store: keychain, clientType: "android", deviceName: "E2E phone" });
+  const signed = await phone.login("ravi@parents.test", "Ravi-Parent-Pass-1!");
+  expect(signed.kind === "signed_in" && signed.instituteId === null && signed.memberships.length === 1, "one membership, unbound");
+  await phone.switchInstitute(signed.memberships[0].institute_id);
+  const kids = (await phone.get("students/me")).data.map((s) => s.profile.display_name).sort();
+  expect(JSON.stringify(kids) === JSON.stringify(["Isha Rao", "Kabir Rao"]), `phone sees both children: ${kids}`);
+  expect((await phone.get("me/context")).client.type === "android", "session labelled as android");
+  const firstRefresh = keychain.value.refreshToken;
+  await Promise.all([phone.refresh(), phone.refresh(), phone.refresh()]); // one rotation, not three
+  expect(keychain.value.refreshToken !== firstRefresh, "refresh token rotated");
+  expect((await phone.get("students/me")).data.length === 2, "still signed in after concurrent refreshes");
+  await phone.logout();
+  expect(keychain.value === null, "logout clears the keychain");
+  const replay = await fetch("http://127.0.0.1:8000/api/v1/auth/refresh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: firstRefresh }),
+  });
+  expect(replay.status === 401, "retired refresh token is dead after logout");
+  step("native client: bearer sign-in, institute switch, single-flight refresh rotation, logout revokes");
+
   // ---------------- Security checks from the browser ----------------
   const status = (path, init) => web.evaluate(async ([p, i]) => (await fetch(p, i)).status, [path, init]);
   expect((await status("/bff/platform/dashboard")) === 404, "portal BFF must not proxy the platform API");

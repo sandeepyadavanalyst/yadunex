@@ -19,6 +19,7 @@ class ScopeTarget:
     program_id: str | None = None
     section_id: str | None = None
     offering_id: str | None = None
+    student_id: str | None = None
 
     @classmethod
     def of_campus(cls, campus_id) -> ScopeTarget:
@@ -27,6 +28,19 @@ class ScopeTarget:
 
 # scope_type -> function(scope_id) -> ScopeTarget | None (None = does not exist in the current tenant)
 _resolvers: dict[str, Callable[[object], ScopeTarget | None]] = {}
+# Relationship scopes carry no id: `self` (a student's own records) and `linked` (a guardian's wards) are expanded
+# per member into concrete grants, e.g. linked -> [("student", <id>), ...]. Registered by the students module.
+_relational: dict[str, Callable[[object], list[tuple[str, str]]]] = {}
+RELATIONAL = ("self", "linked")
+
+
+def register_relational_scope(scope_type: str, expander: Callable[[object], list[tuple[str, str]]]) -> None:
+    _relational[scope_type] = expander
+
+
+def expand_relational(scope_type: str, membership_id) -> list[tuple[str, str]]:
+    expander = _relational.get(scope_type)
+    return expander(membership_id) if expander else []
 
 
 def register_scope(scope_type: str, resolver: Callable[[object], ScopeTarget | None]) -> None:
@@ -34,7 +48,7 @@ def register_scope(scope_type: str, resolver: Callable[[object], ScopeTarget | N
 
 
 def supported_scopes() -> tuple[str, ...]:
-    return ("institute", "campus", *sorted(_resolvers))
+    return ("institute", "campus", *sorted(_resolvers), *[r for r in RELATIONAL if r in _relational])
 
 
 def resolve(scope_type: str, scope_id) -> ScopeTarget | None:
@@ -61,4 +75,6 @@ def covers(scope_type: str, scope_id: str | None, target: ScopeTarget) -> bool:
         return target.section_id == scope_id
     if scope_type == "subject_offering":
         return target.offering_id == scope_id
-    return False  # self/linked are evaluated by module record policies
+    if scope_type == "student":
+        return target.student_id is not None and target.student_id == scope_id
+    return False

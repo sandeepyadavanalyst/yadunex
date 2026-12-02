@@ -18,11 +18,11 @@ pytestmark = pytest.mark.django_db
 
 def b_objects(world) -> dict:
     """One object of every tenant-scoped resource type, owned by tenant B."""
-    from tests.conftest import academic_setup
+    from tests.conftest import people_setup
     from yadunex.modules.academics.models import AcademicYear, CalendarEvent, Program, Subject
     from yadunex.modules.department.models import OrgUnit
 
-    acad = academic_setup(world.b, world.b_admin)
+    acad = people_setup(world.b, world.b_admin)
     with tenant_context(world.b.id, user_id=world.b_admin.id):
         from yadunex.modules.academics import services as academics
 
@@ -46,6 +46,14 @@ def b_objects(world) -> dict:
             "calendar": str(CalendarEvent.objects.get(id=event.id).id),
             "bell": str(acad["bell"].id),
             "version": str(acad["version"].id),
+            "student": str(acad["student"].id),
+            "guardian": str(acad["guardian"].id),
+            "link": str(acad["link"].id),
+            "transfer": str(acad["transfer"].id),
+            "cycle": str(acad["cycle"].id),
+            "application": str(acad["application"].id),
+            "faculty": str(acad["faculty"].id),
+            "staff": str(acad["staff"].id),
         }
     from yadunex.platform_core.audit.models import AuditLog
     from yadunex.platform_core.rbac import services as rbac
@@ -99,6 +107,13 @@ DETAIL_RESOURCES = {
     "calendar": ("/api/v1/academics/calendar", "/api/v1/academics/calendar/{id}", []),
     "bell": ("/api/v1/timetable/bell-schedules", "/api/v1/timetable/bell-schedules/{id}", []),
     "version": ("/api/v1/timetable/versions", "/api/v1/timetable/versions/{id}", []),
+    "student": ("/api/v1/students/students", "/api/v1/students/students/{id}", ["patch"]),
+    "guardian": ("/api/v1/students/guardians", "/api/v1/students/guardians/{id}", []),
+    "transfer": ("/api/v1/students/transfers", "/api/v1/students/transfers/{id}", []),
+    "cycle": ("/api/v1/admissions/cycles", "/api/v1/admissions/cycles/{id}", []),
+    "application": ("/api/v1/admissions/applications", "/api/v1/admissions/applications/{id}", []),
+    "faculty": ("/api/v1/people/faculty", "/api/v1/people/faculty/{id}", ["patch"]),
+    "staff": ("/api/v1/people/staff", "/api/v1/people/staff/{id}", []),
 }
 COMMANDS = {
     "campuses/<uuid:pk>:archive": ("campus", "/api/v1/campuses/{id}:archive", {"reason": "x"}),
@@ -125,6 +140,39 @@ COMMANDS = {
         "/api/v1/timetable/versions/{id}:publish",
         {},
     ),
+    r"^students/students/(?P<pk>[0-9a-f-]{36}):(?P<command>withdraw|enroll|invite-login)$": (
+        "student",
+        "/api/v1/students/students/{id}:withdraw",
+        {"reason": "x"},
+    ),
+    "students/students/<uuid:pk>/guardians": (
+        "student",
+        "/api/v1/students/students/{id}/guardians",
+        {"first_name": "X"},
+    ),
+    "students/guardian-links/<uuid:pk>": (
+        "link",
+        "/api/v1/students/guardian-links/{id}",
+        {"is_primary": True},
+        "patch",
+    ),
+    "students/guardian-links/<uuid:pk>:remove": ("link", "/api/v1/students/guardian-links/{id}:remove", {}),
+    "students/guardians/<uuid:pk>:invite-login": ("guardian", "/api/v1/students/guardians/{id}:invite-login", {}),
+    r"^students/transfers/(?P<pk>[0-9a-f-]{36}):(?P<decision>approve|reject)$": (
+        "transfer",
+        "/api/v1/students/transfers/{id}:approve",
+        {},
+    ),
+    r"^admissions/cycles/(?P<pk>[0-9a-f-]{36}):(?P<status>open|closed|draft)$": (
+        "cycle",
+        "/api/v1/admissions/cycles/{id}:closed",
+        {},
+    ),
+    r"^admissions/applications/(?P<pk>[0-9a-f-]{36}):(?P<action>review|offer|accept|reject|withdraw|enroll)$": (
+        "application",
+        "/api/v1/admissions/applications/{id}:review",
+        {},
+    ),
     "timetable/versions/<uuid:pk>/slots": ("version", "/api/v1/timetable/versions/{id}/slots", {"slots": []}, "put"),
 }
 # Endpoints without object ids: covered by dedicated tests (named here for the coverage meta-test).
@@ -145,6 +193,11 @@ NON_ID_ENDPOINTS = {
     "timetable/me": "own lessons only (tests/test_academics.py::test_teacher_sees_only_own_lessons)",
     "academics/templates": "static catalog (no tenant data)",
     "academics/teachers": "test_teacher_directory_is_tenant_scoped",
+    "students/promotions": "tests/test_people.py::test_promotion_rejects_other_tenant_sections",
+    r"^students/imports:(?P<mode>preview|commit)$": "tests/test_people.py::test_import_cannot_target_other_tenants",
+    "students/me": "own records only (tests/test_people.py::test_guardian_sees_all_and_only_their_children)",
+    "public/admissions/<slug:slug>": "public: tenant from slug (tests/test_people.py::test_public_admissions)",
+    "public/admissions/<slug:slug>/cycles/<uuid:cycle_id>/applications": "tests/test_people.py::test_public_admissions",
     "academics/templates:apply": "tests/test_academics.py::test_templates_configure_three_reference_institutes",
 }
 COVERAGE = (
@@ -175,7 +228,8 @@ def attack(world):
     from yadunex.platform_core.modules import services as modules
 
     with tenant_context(world.a.id, user_id=world.a_admin.id):
-        modules.enable("timetable", with_dependencies=True)
+        for code in ("timetable", "admissions", "faculty", "staff"):
+            modules.enable(code, with_dependencies=True)
     return world, objs, client_for(world.a_admin, institute_id=world.a.id)
 
 

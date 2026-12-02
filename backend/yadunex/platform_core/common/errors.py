@@ -48,6 +48,9 @@ TenantInactive = _error("TenantInactive", 403, "This institute is not active")
 NotFoundError = _error("NotFound", 404, "Not found")
 VersionConflict = _error("VersionConflict", 409, "The record was changed by someone else")
 StateTransitionInvalid = _error("StateTransitionInvalid", 409, "This action is not allowed in the current state")
+GuardianMatchUnconfirmed = _error(
+    "GuardianMatchUnconfirmed", 409, "An applicant's guardian matches an existing guardian; confirm the link"
+)
 DependencyConflict = _error("DependencyConflict", 409, "This change conflicts with dependent records")
 ValidationFailed = _error("ValidationFailed", 422, "Validation failed")
 EntitlementLimitReached = _error("EntitlementLimitReached", 409, "Plan limit reached")

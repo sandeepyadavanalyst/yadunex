@@ -79,7 +79,17 @@ def load_grants(membership_id) -> list[Grant]:
             role__assignments__membership_id=membership_id,
         ).values_list("permission_code", "effect", "role__assignments__scope_type", "role__assignments__scope_id")
     )
+    from .scopes import RELATIONAL, expand_relational
+
+    expansions: dict[str, list[tuple[str, str]]] = {}
     for code, effect, scope_type, scope_id in rows:
+        if scope_type in RELATIONAL:
+            # self/linked → concrete grants for exactly the related records (e.g. a guardian's linked students)
+            if scope_type not in expansions:
+                expansions[scope_type] = expand_relational(scope_type, membership_id)
+            for concrete_type, concrete_id in expansions[scope_type]:
+                grants.append(Grant(code, effect, concrete_type, str(concrete_id), "role"))
+            continue
         grants.append(Grant(code, effect, scope_type, str(scope_id) if scope_id else None, "role"))
     overrides = UserPermissionOverride.objects.filter(membership_id=membership_id, revoked_at__isnull=True).filter(
         Q(expires_at__isnull=True) | Q(expires_at__gt=now)
@@ -183,7 +193,7 @@ class Authorizer:
         return allowed
 
     def allows_anywhere(self, code: str) -> bool:
-        probe = {t: t for t in ("campus", "org_unit", "program", "section", "subject_offering")}
+        probe = {t: t for t in ("campus", "org_unit", "program", "section", "subject_offering", "student")}
         return self.query_filter(code, probe) != NONE
 
     def effective_codes(self, catalog_codes) -> list[str]:

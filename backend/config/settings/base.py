@@ -27,10 +27,14 @@ INSTALLED_APPS = [
     "yadunex.platform_core.audit",
     "yadunex.platform_core.billing",
     "yadunex.platform_core.modules",
+    "yadunex.platform_core.numbering",
     # Business modules (each replaces its catalog placeholder with a full manifest)
     "yadunex.modules.department",
     "yadunex.modules.academics",
     "yadunex.modules.timetable",
+    "yadunex.modules.students",
+    "yadunex.modules.admissions",
+    "yadunex.modules.faculty",
 ]
 
 MIDDLEWARE = [
@@ -90,6 +94,8 @@ YX_AUTH = {
     "MFA_CHALLENGE_TTL_SECONDS": 300,
     "MAX_FAILED_LOGINS": 5,
     "LOCKOUT_MINUTES": 15,
+    # Native apps older than this are shown a force-update screen (docs/14 §5). Empty = no floor.
+    "MIN_APP_VERSION": env("YX_MIN_APP_VERSION", default=""),
     "ISSUER": "yadunex",
     "AUDIENCE": "yadunex-api",
     # PEM-encoded Ed25519 private key. Required in production.

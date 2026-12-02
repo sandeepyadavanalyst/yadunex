@@ -218,7 +218,14 @@ def change_institute_status(institute: Institute, new_status: str, *, reason: st
 
 # --- membership & invitations --------------------------------------------------------------------
 def create_invitation(
-    *, email: str, first_name: str, last_name: str, member_type: str, invited_by, primary_campus_id=None
+    *,
+    email: str,
+    first_name: str,
+    last_name: str,
+    member_type: str,
+    invited_by,
+    primary_campus_id=None,
+    profile=None,
 ) -> tuple[Membership, str]:
     """Create an invited membership in the CURRENT tenant. Returns (membership, raw token)."""
     from yadunex.platform_core.common.context import require_current
@@ -247,7 +254,11 @@ def create_invitation(
         invited_by_id=invited_by,
         primary_campus_id=primary_campus_id,
     )
-    PersonProfile.objects.create(membership=membership, first_name=first_name, last_name=last_name, email=email)
+    if profile is not None:  # e.g. a student or guardian who already has a profile in this institute
+        profile.membership = membership
+        profile.save(update_fields=["membership", "updated_at"])
+    else:
+        PersonProfile.objects.create(membership=membership, first_name=first_name, last_name=last_name, email=email)
     audit.record(
         "member.invite",
         "tenancy.membership",

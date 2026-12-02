@@ -15,8 +15,8 @@ export interface BffConfig {
   /** Map a BFF sub-path to a backend path; return null to reject (404). */
   route: (subPath: string) => string | null;
   secureCookies: boolean;
-  /** BFF sub-paths forwarded WITHOUT credentials (e.g. invitation acceptance). */
-  publicPaths?: string[];
+  /** BFF sub-paths forwarded WITHOUT credentials (e.g. invitation acceptance, public admission forms). */
+  publicPaths?: (string | RegExp)[];
 }
 
 const AUTH_PATHS = new Set(["auth/login", "auth/mfa/verify", "auth/switch-institute", "auth/refresh"]);
@@ -118,7 +118,7 @@ export function createBffHandler(cfg: BffConfig) {
     if (!target) return problem(404, "NOT_FOUND", "Not found");
     const path = target + (url.search || "");
 
-    if (cfg.publicPaths?.includes(subPath)) {
+    if (cfg.publicPaths?.some((p) => (typeof p === "string" ? p === subPath : p.test(subPath)))) {
       const res = await call(method, path, req, body);
       const text = await res.text();
       return json(res.status, text ? JSON.parse(text) : null);

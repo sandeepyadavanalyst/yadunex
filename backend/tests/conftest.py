@@ -227,3 +227,105 @@ def academic_setup(institute, admin_user, template="k12"):
         "version": version,
         "period": first_period,
     }
+
+
+def people_setup(institute, admin_user):
+    """academic_setup + a student with a guardian, an admission cycle and application, a pending transfer, and
+    faculty/staff records (trusted test setup)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from yadunex.modules.academics.models import AcademicYear, Section
+    from yadunex.modules.admissions import services as admissions
+    from yadunex.modules.faculty import services as faculty
+    from yadunex.modules.students import services as students
+    from yadunex.platform_core.common.context import tenant_context
+    from yadunex.platform_core.modules import services as modules
+
+    acad = academic_setup(institute, admin_user)
+    with tenant_context(institute.id, user_id=admin_user.id):
+        modules.enable("admissions", with_dependencies=True)
+        modules.enable("faculty", with_dependencies=True)
+        modules.enable("staff", with_dependencies=True)
+        section = Section.objects.get(id=acad["section"].id)
+        other = (
+            Section.objects.filter(
+                campus_id=section.campus_id,
+                academic_year_id=section.academic_year_id,
+                program_level_id=section.program_level_id,
+            )
+            .exclude(id=section.id)
+            .first()
+        )
+        if other is None:
+            from yadunex.modules.academics import services as academics
+
+            other = academics.create_section(
+                campus_id=section.campus_id,
+                academic_year_id=section.academic_year_id,
+                program_level_id=section.program_level_id,
+                name=f"{section.name} B",
+            )
+        student = students.create_student(
+            first_name="Aarav",
+            last_name="Mehta",
+            campus_id=section.campus_id,
+            section_id=section.id,
+            date_of_birth=timezone.localdate() - timedelta(days=3650),
+            guardians=[
+                {
+                    "first_name": "Meera",
+                    "last_name": "Mehta",
+                    "email": f"meera@{institute.slug}.test",
+                    "relationship": "mother",
+                }
+            ],
+        )
+        link = student.guardian_links.select_related("guardian").get()
+        guardian = link.guardian
+        transfer = students.request_transfer(
+            student, to_section_id=other.id, reason="parent request", requested_by=admin_user.id
+        )
+        year = AcademicYear.objects.get(status="current")
+        today = timezone.localdate()
+        cycle = admissions.create_cycle(
+            name="Admissions",
+            academic_year_id=year.id,
+            opens_on=today,
+            closes_on=today + timedelta(days=30),
+            program_level_ids=[section.program_level_id],
+            campus_id=section.campus_id,
+        )
+        admissions.set_cycle_status(cycle, "open")
+        application = admissions.submit(
+            cycle,
+            program_level_id=section.program_level_id,
+            first_name="Kabir",
+            guardians=[{"first_name": "Ravi", "email": f"ravi@{institute.slug}.test"}],
+            source="staff",
+        )
+        fac, _ = faculty.create_faculty(
+            campus_ids=[section.campus_id],
+            invited_by=admin_user.id,
+            membership_id=acad["teacher_m"].id,
+            designation="Teacher",
+        )
+        staff, _ = faculty.create_staff(
+            invited_by=admin_user.id,
+            campus_id=section.campus_id,
+            email=f"office@{institute.slug}.test",
+            first_name="Office",
+        )
+    return {
+        **acad,
+        "student": student,
+        "guardian": guardian,
+        "link": link,
+        "transfer": transfer,
+        "other_section": other,
+        "cycle": cycle,
+        "application": application,
+        "faculty": fac,
+        "staff": staff,
+    }

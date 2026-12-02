@@ -111,13 +111,20 @@ def require_feature(code: str) -> None:
 # --- hard limits ----------------------------------------------------------------------------------
 def usage_counts() -> dict[str, int]:
     """Current stock usage for the active tenant (counted live: always exact, nothing to drift)."""
+    from django.apps import apps
+
     from yadunex.platform_core.tenancy.models import Campus, Membership
 
     members = Membership.objects.exclude(status=Membership.Status.ENDED)
+    if apps.is_installed("yadunex.modules.students"):  # students are records, with or without a login
+        Student = apps.get_model("students", "Student")
+        students = Student.objects.exclude(status__in=Student.INACTIVE).count()
+    else:
+        students = members.filter(member_type="student").count()
     return {
         "limit:max_campuses": Campus.objects.exclude(status=Campus.Status.ARCHIVED).count(),
         "limit:max_users": members.count(),
-        "limit:max_students": members.filter(member_type="student").count(),
+        "limit:max_students": students,
         "limit:max_faculty": members.filter(member_type="faculty").count(),
     }
 
