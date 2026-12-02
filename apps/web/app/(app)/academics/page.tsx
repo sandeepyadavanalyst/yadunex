@@ -25,7 +25,12 @@ export default function Academics() {
 
   if (programs.loading || years.loading) return <Spinner />;
   const empty = (programs.data?.data.length ?? 0) === 0;
-  const current = years.data?.data.find((y) => y.status === "current");
+  const current = years.data?.data.find((y) => y.status === "current" && !y.campus_id);
+  // The section's campus: explicit choice, else the active campus filter, else the only campus.
+  const needsCampusChoice = (me.campuses?.length ?? 0) > 1 && !campusId;
+  const sectionCampus = form.campus_id || campusId || (needsCampusChoice ? "" : me.campuses?.[0]?.id ?? "");
+  const sectionYear =
+    years.data?.data.find((y) => y.status === "current" && y.campus_id === sectionCampus) ?? current;
   const levels = (programs.data?.data ?? []).flatMap((p) => p.levels.map((l) => ({ ...l, program: p.name })));
 
   const apply = async (code: string) => {
@@ -45,7 +50,7 @@ export default function Academics() {
   const createSection = async () => {
     try {
       await api.post("/academics/sections", {
-        campus_id: form.campus_id || campusId || me.campuses?.[0]?.id, academic_year_id: current?.id,
+        campus_id: sectionCampus, academic_year_id: sectionYear?.id,
         program_level_id: form.program_level_id, name: form.name, capacity: Number(form.capacity),
       });
       setOpen(false);
@@ -120,15 +125,15 @@ export default function Academics() {
         </>
       )}
       <Dialog open={open} title="Add section" onClose={() => setOpen(false)}
-        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button disabled={!form.program_level_id || !form.name || !current} onClick={() => void createSection()}>Create</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button disabled={!form.program_level_id || !form.name || !sectionCampus || !sectionYear} onClick={() => void createSection()}>Create</Button></>}>
         <div className="flex flex-col gap-4">
-          {!current ? <Banner tone="warning">Set a current academic year first.</Banner> : null}
+          {!sectionYear ? <Banner tone="warning">Set a current academic year first.</Banner> : null}
           <Field label="Level">{(p) => (
             <Select {...p} value={form.program_level_id} onChange={(e) => setForm({ ...form, program_level_id: e.target.value })}>
               <option value="">Choose…</option>
               {levels.map((l) => <option key={l.id} value={l.id}>{l.program} — {l.name}</option>)}
             </Select>)}</Field>
-          {(me.campuses?.length ?? 0) > 1 && !campusId ? (
+          {needsCampusChoice ? (
             <Field label="Campus">{(p) => (
               <Select {...p} value={form.campus_id} onChange={(e) => setForm({ ...form, campus_id: e.target.value })}>
                 <option value="">Choose…</option>

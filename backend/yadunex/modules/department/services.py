@@ -29,6 +29,19 @@ def _parent(parent_id) -> OrgUnit | None:
     return parent
 
 
+def _head(membership_id):
+    from yadunex.platform_core.tenancy.models import Membership
+
+    if membership_id is None:
+        return None
+    m = Membership.objects.filter(id=membership_id, status="active").first()  # tenant-scoped lookup
+    if m is None:
+        raise ValidationFailed(
+            errors=[{"field": "head_membership_id", "code": "not_found", "message": "No active member with this id"}]
+        )
+    return m.id
+
+
 def _check_campus(campus_id, parent: OrgUnit | None) -> None:
     from yadunex.platform_core.tenancy.models import Campus
 
@@ -54,7 +67,7 @@ def create_unit(*, code: str, name: str, unit_type: str, parent_id=None, campus_
         unit_type=unit_type,
         parent=parent,
         campus_id=campus_id,
-        head_membership_id=head_membership_id,
+        head_membership_id=_head(head_membership_id),
         path="",
     )
     unit.path = f"{parent.path if parent else '/'}{unit.id}/"
@@ -70,14 +83,14 @@ def create_unit(*, code: str, name: str, unit_type: str, parent_id=None, campus_
 
 
 @transaction.atomic
-def update_unit(unit: OrgUnit, *, name=None, unit_type=None, head_membership_id=None, parent_id="__keep__"):
+def update_unit(unit: OrgUnit, *, name=None, unit_type=None, head_membership_id="__keep__", parent_id="__keep__"):
     before = {"name": unit.name, "unit_type": unit.unit_type, "parent": str(unit.parent_id or "")}
     if name is not None:
         unit.name = name
     if unit_type is not None:
         unit.unit_type = unit_type
-    if head_membership_id is not None:
-        unit.head_membership_id = head_membership_id or None
+    if head_membership_id != "__keep__":  # explicit None clears the head
+        unit.head_membership_id = _head(head_membership_id)
     if parent_id != "__keep__":
         new_parent = _parent(parent_id)
         if new_parent is not None and f"/{unit.id}/" in new_parent.path:

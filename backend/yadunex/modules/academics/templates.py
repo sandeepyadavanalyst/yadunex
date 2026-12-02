@@ -222,14 +222,16 @@ def apply_template(code: str, *, create_sections: bool = True, today: date | Non
         )
 
     label, start, end = _year_bounds(today or date.today(), config.get("institute.academic_year_start_month"))
-    mid = start + (end - start) / 2
+    from datetime import timedelta
+
+    mid = start + (end - start) / 2  # term dates are inclusive: Term 2 starts the day after Term 1 ends
     year = academics.create_year(
         label=label,
         start_date=start,
         end_date=end,
         terms=[
             {"name": tpl["terms"][0], "start_date": start, "end_date": mid},
-            {"name": tpl["terms"][1], "start_date": mid, "end_date": end},
+            {"name": tpl["terms"][1], "start_date": mid + timedelta(days=1), "end_date": end},
         ],
     )
     academics.set_current_year(year)

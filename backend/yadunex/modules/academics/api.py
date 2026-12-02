@@ -263,7 +263,6 @@ class SectionWrite(serializers.Serializer):
 
 class SectionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, TenantViewSet):
     module_code = "academics"
-    scope_fields = scoping.SECTION_FIELDS
     serializer_class = SectionSerializer
     permission_map = {
         "list": "academics.section.view",
@@ -285,7 +284,17 @@ class SectionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, TenantVie
         for param, lookup in self.FILTERS.items():
             if v := self.request.query_params.get(param):
                 qs = qs.filter(**{lookup: v})
-        return self.scope_queryset(qs, "academics.section.view")
+        visible = scoping.visible_sections(self.authz, "academics.section.view", qs)
+        if visible is None:
+            from yadunex.platform_core.common.errors import PermissionDeniedError
+
+            raise PermissionDeniedError()
+        if campus := self.request.headers.get("X-Campus-Id"):  # narrows, never widens
+            try:
+                visible = visible.filter(campus_id=campus)
+            except Exception:  # noqa: BLE001 - malformed id → empty result
+                visible = visible.none()
+        return visible
 
     def create(self, request):
         from .models import ProgramLevel
@@ -346,7 +355,8 @@ class SectionOfferingsView(TenantAPIView):
 
     def _section(self, pk) -> Section:
         section = Section.objects.select_related("program_level__program__org_unit").filter(id=pk).first()
-        if section is None or not self.authz.allows("academics.section.view", target=scoping.section_of(section)):
+        # Same visibility rule as the section list (direct coverage or a visible offering).
+        if section is None or not scoping.can_see_section(self.authz, "academics.section.view", section):
             raise NotFoundError()
         return section
 

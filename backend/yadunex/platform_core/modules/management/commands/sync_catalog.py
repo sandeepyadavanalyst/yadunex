@@ -8,4 +8,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         sync_all("owner")
-        self.stdout.write(self.style.SUCCESS("Catalog synced"))
+        from yadunex.platform_core.modules.services import sync_module_defaults_all_tenants
+
+        added = sync_module_defaults_all_tenants()
+        self.stdout.write(self.style.SUCCESS(f"Catalog synced; {added} default permission grants added"))

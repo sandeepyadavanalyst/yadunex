@@ -5,12 +5,15 @@ from yadunex.platform_core.rbac.scopes import ScopeTarget
 from .models import Program, Section, SubjectOffering
 
 # ORM lookups per scope type, used by list endpoints (Authorizer.query_filter).
+# Sections are covered directly by campus/org_unit/program/section grants. A grant on ONE of a section's
+# offerings also makes the section visible (a teacher can open the class they teach in) — see
+# visible_sections(); it is deliberately not a lookup here, because negating a multi-valued join
+# (~Q(offerings__id=x)) would hide the whole section when a single offering is denied.
 SECTION_FIELDS = {
     "campus": "campus_id",
     "org_unit": "program_level__program__org_unit__path",
     "program": "program_level__program_id",
     "section": "id",
-    "subject_offering": "offerings__id",
 }
 OFFERING_FIELDS = {
     "campus": "campus_id",
@@ -62,3 +65,35 @@ def section_target(scope_id):
 def offering_target(scope_id):
     o = SubjectOffering.objects.select_related("section__program_level__program__org_unit").filter(id=scope_id).first()
     return offering_of(o) if o else None
+
+
+def visible_sections(authz, code: str, qs):
+    """Sections the member may see: covered directly, or through a visible subject offering. Returns None if the
+    member holds no allow grant for `code` anywhere (caller answers 403)."""
+    from django.db.models import Q
+
+    from yadunex.platform_core.rbac.authorizer import ALL, NONE
+
+    direct = authz.query_filter(code, SECTION_FIELDS)
+    via_offering = authz.query_filter(code, OFFERING_FIELDS)
+    if direct == ALL:
+        return qs
+    if direct == NONE and via_offering == NONE:
+        return None if not authz.has_any_allow(code) else qs.none()
+    q = Q(pk__in=[]) if direct == NONE else direct
+    if via_offering != NONE:
+        offerings = (
+            SubjectOffering.objects.all() if via_offering == ALL else SubjectOffering.objects.filter(via_offering)
+        )
+        q = q | Q(id__in=offerings.values("section_id"))
+    return qs.filter(q)
+
+
+def can_see_section(authz, code: str, section) -> bool:
+    """Object-level twin of visible_sections()."""
+    if authz.allows(code, target=section_of(section)):
+        return True
+    return any(
+        authz.allows(code, target=offering_of(o))
+        for o in section.offerings.select_related("section__program_level__program__org_unit")
+    )

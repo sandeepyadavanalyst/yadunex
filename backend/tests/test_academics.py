@@ -177,11 +177,11 @@ def test_program_and_org_unit_scopes(world):
 
 
 def test_list_filter_always_matches_object_level_decisions(world):
-    """Property test: for random mixes of role/user allow/deny grants at every scope level, the queryset filter
-    returns exactly the sections for which `allows()` is true."""
+    """Property test: for random mixes of role/user allow/deny grants at every scope level — including single
+    subject offerings — the section list returns exactly the sections `can_see_section()` allows."""
     from yadunex.modules.academics import scoping
-    from yadunex.modules.academics.models import Section
-    from yadunex.platform_core.rbac.authorizer import ALL, NONE, Authorizer, Grant
+    from yadunex.modules.academics.models import Section, SubjectOffering
+    from yadunex.platform_core.rbac.authorizer import Authorizer, Grant
 
     academic_setup(world.a, world.a_admin)
     rng = random.Random(42)
@@ -191,25 +191,31 @@ def test_list_filter_always_matches_object_level_decisions(world):
             "campus": {str(s.campus_id) for s in sections},
             "program": {str(s.program_level.program_id) for s in sections},
             "section": {str(s.id) for s in sections},
+            "subject_offering": {str(o) for o in SubjectOffering.objects.values_list("id", flat=True)},
             "org_unit": {p.strip("/").split("/")[0] for p in {s.program_level.program.org_unit.path for s in sections}},
         }
         code = "academics.section.view"
         for _ in range(150):
             grants = []
-            for _ in range(rng.randint(0, 5)):
-                stype = rng.choice(["institute", "campus", "program", "section", "org_unit"])
+            for _ in range(rng.randint(0, 6)):
+                stype = rng.choice(["institute", "campus", "program", "section", "org_unit", "subject_offering"])
                 sid = None if stype == "institute" else rng.choice(sorted(nodes[stype]))
                 grants.append(Grant(code, rng.choice(["allow", "deny"]), stype, sid, rng.choice(["role", "user"])))
             authz = Authorizer(world.a.id, None, grants)
-            expected = {str(s.id) for s in sections if authz.allows(code, target=scoping.section_of(s))}
-            f = authz.query_filter(code, scoping.SECTION_FIELDS)
-            qs = Section.objects.all()
-            got = (
-                set()
-                if f == NONE
-                else {str(i) for i in (qs if f == ALL else qs.filter(f).distinct()).values_list("id", flat=True)}
-            )
+            expected = {str(s.id) for s in sections if scoping.can_see_section(authz, code, s)}
+            visible = scoping.visible_sections(authz, code, Section.objects.all())
+            got = set() if visible is None else {str(i) for i in visible.values_list("id", flat=True)}
             assert got == expected, grants
+
+
+def test_teacher_can_open_the_section_they_teach_in(world):
+    """Regression: an offering-only teacher saw the section in the list but got 404 on its subjects."""
+    acad = academic_setup(world.a, world.a_admin)
+    teacher = client_for(acad["teacher"], institute_id=world.a.id)
+    sid = acad["section"].id
+    assert teacher.get(f"/api/v1/academics/sections/{sid}").status_code == 200
+    offs = teacher.get(f"/api/v1/academics/sections/{sid}/offerings").data["data"]
+    assert [o["id"] for o in offs] == [str(acad["offering"].id)]  # only the subject they teach
 
 
 # --- validation ------------------------------------------------------------------------------------------
@@ -548,3 +554,140 @@ def test_calendar_events(world):
         from yadunex.modules.academics.services import is_holiday
 
         assert is_holiday(date.fromisoformat(day), world.a1)
+
+
+def test_department_head_is_validated_and_clearable(world):
+    import uuid
+
+    academic_setup(world.a, world.a_admin)
+    admin = admin_a(world)
+    unit = admin.get("/api/v1/academics/departments").data["data"][0]
+    url = f"/api/v1/academics/departments/{unit['id']}"
+    assert admin.patch(url, {"head_membership_id": str(uuid.uuid4())}, format="json").status_code == 422
+    with tenant_context(world.b.id):
+        from yadunex.platform_core.tenancy.models import Membership
+
+        b_member = Membership.objects.filter(user=world.b_admin).first().id
+    assert admin.patch(url, {"head_membership_id": str(b_member)}, format="json").status_code == 422
+    with tenant_context(world.a.id):
+        from yadunex.platform_core.tenancy.models import Membership
+
+        a_member = Membership.objects.filter(user=world.a_admin).first().id
+    assert str(
+        admin.patch(url, {"head_membership_id": str(a_member)}, format="json").data["head_membership_id"]
+    ) == str(a_member)
+    assert admin.patch(url, {"head_membership_id": None}, format="json").data["head_membership_id"] is None
+    assert admin.patch(url, {"name": "Renamed"}, format="json").data["head_membership_id"] is None
+
+
+def test_cross_campus_clash_respects_terms_and_campus_years(world):
+    """Regression: clash detection compared timetables by academic-year id instead of by real dates."""
+    acad = academic_setup(world.a, world.a_admin)
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        from yadunex.modules.academics import services as academics
+        from yadunex.modules.academics.models import AcademicYear, ProgramLevel, Subject
+        from yadunex.modules.timetable import services as timetable
+        from yadunex.modules.timetable.models import TimetableVersion
+
+        year = AcademicYear.objects.get(status="current")
+        t1, t2 = list(year.terms.order_by("sequence"))
+        v1 = TimetableVersion.objects.get(id=acad["version"].id)
+        v1.term = t1
+        v1.save()
+        timetable.publish(v1)  # teacher: Mon 08:00 at A1, Term 1 only
+        # A2 runs on its own (campus-specific) year covering the same dates
+        a2_year = academics.create_year(
+            label="A2 2026",
+            start_date=year.start_date,
+            end_date=year.end_date,
+            campus_id=world.a2,
+            terms=[
+                {"name": "T1", "start_date": t1.start_date, "end_date": t1.end_date},
+                {"name": "T2", "start_date": t2.start_date, "end_date": t2.end_date},
+            ],
+        )
+        section = academics.create_section(
+            campus_id=world.a2,
+            academic_year_id=a2_year.id,
+            name="A2-1",
+            program_level_id=ProgramLevel.objects.first().id,
+        )
+        offering = academics.add_offering(section, subject_id=Subject.objects.first().id)
+        academics.assign_teacher(offering, membership_id=acad["teacher_m"].id)
+        from datetime import time
+
+        bell = timetable.create_period_template(
+            campus_id=world.a2,
+            name="A2 bell",
+            periods=[{"name": "P1", "start_time": time(8, 20), "end_time": time(9, 0)}],
+        )
+        p1 = bell.periods.get()
+        slot = [{"day_of_week": 1, "period_id": p1.id, "section_id": section.id, "offering_id": offering.id}]
+        # Term 2 at A2 never overlaps Term 1 at A1 → no clash
+        v_t2 = timetable.create_version(
+            campus_id=world.a2,
+            academic_year_id=a2_year.id,
+            period_template_id=bell.id,
+            name="A2 T2",
+            term_id=a2_year.terms.get(name="T2").id,
+        )
+        assert timetable.save_slots(v_t2, slot) == {"saved": 1}
+        # Term 1 at A2 overlaps in time, although it belongs to a different academic-year row → clash
+        v_t1 = timetable.create_version(
+            campus_id=world.a2,
+            academic_year_id=a2_year.id,
+            period_template_id=bell.id,
+            name="A2 T1",
+            term_id=a2_year.terms.get(name="T1").id,
+        )
+        from yadunex.platform_core.common.errors import VersionConflict
+
+        with pytest.raises(VersionConflict):
+            timetable.save_slots(v_t1, slot)
+
+
+def test_enabling_an_already_enabled_module_backfills_defaults(world):
+    """Regression: tenants that enabled a module before its permissions existed never received defaults."""
+    from yadunex.platform_core.modules import services as modules
+    from yadunex.platform_core.rbac.models import Role, RolePermission
+
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        modules.enable("academics", with_dependencies=True)
+        coord = Role.objects.get(code="coordinator")
+        RolePermission.objects.filter(role=coord, permission_code__startswith="academics.").delete()
+        assert modules.enable("academics") == []  # already enabled ...
+        assert RolePermission.objects.filter(role=coord, permission_code="academics.section.view").exists()
+        RolePermission.objects.filter(role=coord, permission_code__startswith="academics.").delete()
+    assert modules.sync_module_defaults_all_tenants() > 0  # ... and the deploy-time sweep fixes every tenant
+    with tenant_context(world.a.id):
+        assert RolePermission.objects.filter(role=coord, permission_code="academics.section.view").exists()
+
+
+def test_offering_with_teaching_history_cannot_be_removed(world):
+    acad = academic_setup(world.a, world.a_admin)
+    admin = admin_a(world)
+    admin.post(f"/api/v1/academics/teaching/{acad['ta'].id}:end")
+    with tenant_context(world.a.id):
+        from yadunex.modules.timetable.models import TimetableSlot
+
+        TimetableSlot.objects.filter(offering=acad["offering"]).delete()
+    r = admin.delete(f"/api/v1/academics/offerings/{acad['offering'].id}")
+    assert r.status_code == 409 and "history" in r.data["detail"]
+
+
+def test_lessons_fall_back_to_a_non_primary_teacher(world):
+    acad, other, other_offering = _setup_two_sections(world)
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        from yadunex.modules.academics import services as academics
+        from yadunex.modules.academics.models import SubjectOffering
+        from yadunex.modules.timetable import services as timetable
+
+        lab = SubjectOffering.objects.filter(section=other).exclude(id=other_offering.id).first()
+        academics.assign_teacher(lab, membership_id=acad["teacher_m"].id, role="lab")
+        from yadunex.platform_core.common.errors import VersionConflict
+
+        with pytest.raises(VersionConflict):  # same teacher, Monday P1 is already taken
+            timetable.save_slots(
+                acad["version"],
+                [{"day_of_week": 1, "period_id": acad["period"].id, "section_id": other.id, "offering_id": lab.id}],
+            )

@@ -116,22 +116,36 @@ def _overlaps(a_start: time, a_end: time, b_start: time, b_end: time) -> bool:
     return a_start < b_end and b_start < a_end
 
 
+def active_range(version: TimetableVersion):
+    """When a timetable runs: its term's dates if it is term-specific, otherwise its academic year's."""
+    span = version.term or version.academic_year
+    return span.start_date, span.end_date
+
+
 def _external_teacher_clash(version: TimetableVersion, teacher_id, day: int, period: PeriodDefinition) -> str | None:
-    """A teacher may work at several campuses: compare real clock times against every OTHER published timetable."""
+    """A teacher may work at several campuses (or in several concurrently published timetables): compare real
+    clock times on the same weekday against every OTHER published timetable whose dates overlap this one's.
+    Timetables this version would supersede on publish (same campus, year and term) are not competitors."""
+    start, end = active_range(version)
     others = (
         TimetableSlot.objects.filter(
-            teacher_id=teacher_id,
-            day_of_week=day,
-            version__status=TimetableVersion.Status.PUBLISHED,
-            version__academic_year_id=version.academic_year_id,
+            teacher_id=teacher_id, day_of_week=day, version__status=TimetableVersion.Status.PUBLISHED
         )
         .exclude(version=version)
-        .exclude(version__campus_id=version.campus_id)
-        .select_related("period", "version")
+        .exclude(
+            version__campus_id=version.campus_id,
+            version__academic_year_id=version.academic_year_id,
+            version__term_id=version.term_id,
+        )
+        .select_related("period", "version__term", "version__academic_year")
     )
     for s in others:
+        o_start, o_end = active_range(s.version)
+        if not (o_start <= end and start <= o_end):
+            continue  # e.g. Term 1 vs Term 2: never run at the same time
         if _overlaps(period.start_time, period.end_time, s.period.start_time, s.period.end_time):
-            return f"also teaching at another campus ({s.version.name}, {s.period.start_time:%H:%M})"
+            where = "another campus" if s.version.campus_id != version.campus_id else "another published timetable"
+            return f"also teaching at {where} ({s.version.name}, {s.period.start_time:%H:%M})"
     return None
 
 
@@ -177,7 +191,10 @@ def save_slots(version: TimetableVersion, slots: list[dict], *, replace_section_
             continue
         teacher_id = s.get("teacher_id")
         if teacher_id is None:
-            ta = TeachingAssignment.objects.filter(offering=offering, valid_to__isnull=True, role="primary").first()
+            ta = (
+                TeachingAssignment.objects.filter(offering=offering, valid_to__isnull=True, role="primary").first()
+                or TeachingAssignment.objects.filter(offering=offering, valid_to__isnull=True).first()
+            )
             teacher_id = ta.membership_id if ta else None
         elif not TeachingAssignment.objects.filter(
             offering=offering, membership_id=teacher_id, valid_to__isnull=True

@@ -109,8 +109,11 @@ function Editor({ version, versions, onSelect, onChanged, editable, canPublish, 
   const sections = useLoad(() => api.get<Page<Section>>("/academics/sections", { academic_year_id: version.academic_year_id, campus_id: version.campus_id, page_size: 200 }), [version.id]);
   const [sectionId, setSectionId] = useState("");
   const section = sectionId || sections.data?.data[0]?.id || "";
-  const offerings = useLoad(() => (section ? api.get<Page<Offering>>(`/academics/sections/${section}/offerings`) : Promise.resolve({ data: [] as Offering[] })), [section]);
-  const lessons = useLoad(() => (section ? api.get<Page<Lesson>>(`/timetable/versions/${version.id}/slots`, { section_id: section }) : Promise.resolve({ data: [] as Lesson[] })), [section, version.id]);
+  // Each result is tagged with the section it was loaded for: the grid is only shown when both match the
+  // selected section, so a stale subject list can never be edited (not even for the one render before reload).
+  const offerings = useLoad(async () => ({ for: section, data: section ? (await api.get<Page<Offering>>(`/academics/sections/${section}/offerings`)).data : [] as Offering[] }), [section]);
+  const lessons = useLoad(async () => ({ for: section, data: section ? (await api.get<Page<Lesson>>(`/timetable/versions/${version.id}/slots`, { section_id: section })).data : [] as Lesson[] }), [section, version.id]);
+  const ready = !offerings.loading && !lessons.loading && offerings.data?.for === section && lessons.data?.for === section;
   const [cells, setCells] = useState<Record<string, Cell>>({});
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
@@ -184,7 +187,7 @@ function Editor({ version, versions, onSelect, onChanged, editable, canPublish, 
           <ul className="list-disc pl-5">{conflicts.map((c, i) => <li key={i}>{DAYS[c.day_of_week] ?? ""} {periods.find((p) => p.id === c.period_id)?.name ?? ""}: {c.message}</li>)}</ul>
         </Banner>
       ) : null}
-      {offerings.loading || lessons.loading ? (
+      {!ready ? (
         // Never show a grid whose subject lists belong to the previously selected section.
         <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-surface p-10 text-sm text-text-muted"><Spinner /> Loading…</div>
       ) : (

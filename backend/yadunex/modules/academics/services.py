@@ -60,7 +60,8 @@ def create_year(*, label, start_date, end_date, campus_id=None, terms=()) -> Aca
 def add_term(year: AcademicYear, *, name, start_date, end_date, sequence=None) -> Term:
     if not (year.start_date <= start_date < end_date <= year.end_date):
         raise _err("start_date", f"Term dates must fall within {year.start_date} – {year.end_date}")
-    overlap = year.terms.filter(start_date__lt=end_date, end_date__gt=start_date).first()
+    # Dates are inclusive everywhere (a term ending on the 30th includes the 30th).
+    overlap = year.terms.filter(start_date__lte=end_date, end_date__gte=start_date).first()
     if overlap:
         raise _err("start_date", f"Overlaps {overlap.name}")
     sequence = sequence or (year.terms.count() + 1)
@@ -276,6 +277,8 @@ def add_offering(section: Section, *, subject_id, term_id=None, weekly_periods=0
 def remove_offering(offering: SubjectOffering) -> None:
     if offering.teaching.filter(valid_to__isnull=True).exists():
         raise DependencyConflict("Unassign the teachers first")
+    if offering.teaching.exists():
+        raise DependencyConflict("This subject has teaching history and cannot be removed")
     from django.apps import apps
 
     if apps.is_installed("yadunex.modules.timetable"):
@@ -375,14 +378,14 @@ def create_event(*, academic_year_id, title, event_type, start_date, end_date, c
 
 
 def is_holiday(day, campus_id) -> bool:
-    return (
-        CalendarEvent.objects.filter(event_type__in=["holiday", "term_break"], start_date__lte=day, end_date__gte=day)
-        .filter(campus_id__in=[campus_id, None])
-        .exists()
-        or CalendarEvent.objects.filter(
-            event_type__in=["holiday", "term_break"], start_date__lte=day, end_date__gte=day, campus__isnull=True
-        ).exists()
-    )
+    from django.db.models import Q
+
+    return CalendarEvent.objects.filter(
+        Q(campus_id=campus_id) | Q(campus__isnull=True),
+        event_type__in=["holiday", "term_break"],
+        start_date__lte=day,
+        end_date__gte=day,
+    ).exists()
 
 
 def get(model, pk):
