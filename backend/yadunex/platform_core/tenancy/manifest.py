@@ -38,7 +38,11 @@ MANIFESTS = [
                 description="Month in which the academic year starts",
             ),
         ),
-        nav=(NavItem("institute", "Institute", "/institute", "institute.profile.view", "building"),),
+        nav=(
+            NavItem(
+                "institute", "Institute", "/institute", "institute.profile.view", "building", group="Administration"
+            ),
+        ),
     ),
     ModuleManifest(
         code="campus",
@@ -52,6 +56,6 @@ MANIFESTS = [
             Perm("campus.campus.update", "Edit campuses", default_roles=("campus_admin",)),
             Perm("campus.campus.delete", "Archive campuses", sensitive=True),
         ),
-        nav=(NavItem("campuses", "Campuses", "/campuses", "campus.campus.view", "map-pin"),),
+        nav=(NavItem("campuses", "Campuses", "/campuses", "campus.campus.view", "map-pin", group="Administration"),),
     ),
 ]

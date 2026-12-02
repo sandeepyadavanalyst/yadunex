@@ -12,7 +12,9 @@ MANIFESTS = [
             Perm("modules.module.view", "View modules", default_roles=("director",)),
             Perm("modules.module.configure", "Enable and disable modules", sensitive=True),
         ),
-        nav=(NavItem("modules", "Modules", "/settings/modules", "modules.module.view", "grid"),),
+        nav=(
+            NavItem("modules", "Modules", "/settings/modules", "modules.module.view", "grid", group="Administration"),
+        ),
     ),
     *CATALOG,
 ]

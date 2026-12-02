@@ -2,7 +2,7 @@
 
 import type { ModuleInfo, Page } from "@yadunex/api-client";
 import { ApiError } from "@yadunex/api-client";
-import { Badge, Banner, Button, DataTable, PageHeader } from "@yadunex/ui";
+import { Badge, Banner, Button, DataTable, PageHeader, useConfirm } from "@yadunex/ui";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/context";
@@ -10,11 +10,21 @@ import { errorText, useLoad } from "@/lib/hooks";
 
 export default function Modules() {
   const { can, me, reload: reloadContext } = useApp();
+  const confirm = useConfirm();
   const { data, reload, loading } = useLoad(() => api.get<Page<ModuleInfo>>("/modules"), []);
   const [message, setMessage] = useState<{ tone: "danger" | "success" | "warning"; text: string; deps?: string } | null>(null);
   const editable = can("modules.module.configure") && !me.institute?.read_only;
 
   const toggle = async (m: ModuleInfo, withDependencies = false) => {
+    if (
+      m.enabled &&
+      !(await confirm({
+        title: `Disable ${m.name}?`,
+        description: "People lose access to its pages straight away. Its data is kept and comes back when you enable it again.",
+        confirmLabel: "Disable module",
+      }))
+    )
+      return;
     setMessage(null);
     try {
       if (m.enabled) await api.post(`/modules/${m.code}:disable`);

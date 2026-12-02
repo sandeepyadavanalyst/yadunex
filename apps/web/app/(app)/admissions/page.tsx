@@ -1,9 +1,10 @@
 "use client";
 
 import { ApiError, type AcademicYear, type AdmissionCycle, type ApplicationRow, type GuardianMatch, type Page, type Program, type Section } from "@yadunex/api-client";
-import { Badge, Banner, Button, DataTable, Dialog, Field, Input, PageHeader, Select, formatDate } from "@yadunex/ui";
+import { Badge, Banner, Button, DataTable, Dialog, Field, Input, PageHeader, Select, formatDate, useConfirm } from "@yadunex/ui";
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Fragment, Suspense, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/context";
 import { errorText, useLoad } from "@/lib/hooks";
@@ -13,17 +14,27 @@ const TONE: Record<string, "info" | "warning" | "success" | "danger" | "neutral"
   rejected: "danger", withdrawn: "neutral",
 };
 
-export default function Admissions() {
+function AdmissionsPage() {
   const { can, me } = useApp();
+  const confirm = useConfirm();
+  const params = useSearchParams();
+  const wanted = params.get("application");
   const [status, setStatus] = useState("");
   const cycles = useLoad(() => api.get<Page<AdmissionCycle>>("/admissions/cycles"), []);
   const apps = useLoad(() => api.get<Page<ApplicationRow>>("/admissions/applications", { status, page_size: 200 }), [status]);
   const [selected, setSelected] = useState<ApplicationRow | null>(null);
+  // Deep link from a notification, the dashboard or search: open that application once.
+  useEffect(() => {
+    if (!wanted || !/^[0-9a-f-]{36}$/i.test(wanted)) return;
+    api.get<ApplicationRow>(`/admissions/applications/${wanted}`).then(setSelected).catch(() => undefined);
+  }, [wanted]);
   const [newCycle, setNewCycle] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const ro = !!me.institute?.read_only;
 
   const setCycleStatus = async (c: AdmissionCycle, s: "open" | "closed") => {
+    if (s === "closed" && !(await confirm({ title: `Close ${c.name}?`, description: "The public form stops accepting applications. Applications already received are kept.", confirmLabel: "Close cycle" })))
+      return;
     try {
       await api.post(`/admissions/cycles/${c.id}:${s}`);
       await cycles.reload();
@@ -219,5 +230,13 @@ function NewCycle({ onClose, onCreated }: { onClose: () => void; onCreated: () =
         <Field label="Extra question (optional)">{(p) => <Input {...p} placeholder="e.g. Previous school" value={form.question} onChange={(e) => setForm({ ...form, question: e.target.value })} />}</Field>
       </div>
     </Dialog>
+  );
+}
+
+export default function Admissions() {
+  return (
+    <Suspense>
+      <AdmissionsPage />
+    </Suspense>
   );
 }

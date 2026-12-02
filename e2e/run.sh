@@ -7,6 +7,8 @@ export YX_DB_NAME=yadunex_e2e
 export YX_EMAIL_BACKEND=django.core.mail.backends.filebased.EmailBackend
 export YX_EMAIL_FILE_PATH="${YX_EMAIL_FILE_PATH:-$(mktemp -d)}"
 export DJANGO_SETTINGS_MODULE=config.settings.dev
+# A Redis database of its own, emptied per run: rate-limit counters from a previous run must not leak in.
+export YX_REDIS_URL="${YX_E2E_REDIS_URL:-redis://localhost:6379/9}"
 export YX_OUT="${YX_OUT:-$ROOT/e2e/out}"
 OWNER_PW="${YX_DB_OWNER_PASSWORD:-yadunex_owner_dev}"
 mkdir -p "$YX_OUT"
@@ -27,6 +29,7 @@ PGPASSWORD=$OWNER_PW psql -h localhost -U yadunex_owner -d $YX_DB_NAME -q \
 
 cd "$ROOT/backend"
 uv run python manage.py migrate --database owner -v0
+uv run python -c "import django; django.setup(); from django.core.cache import cache; cache.clear()"
 printf 'Platform-Admin-Pass-2026!\n' | uv run python manage.py create_platform_admin root@yadunex.test >/dev/null
 # Enforce platform MFA exactly as in production for this run.
 cat > /tmp/yx_e2e_settings.py <<'PY'

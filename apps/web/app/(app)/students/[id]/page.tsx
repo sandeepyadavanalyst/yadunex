@@ -1,24 +1,26 @@
 "use client";
 
 import type { Page, Section, StudentDetail } from "@yadunex/api-client";
-import { Badge, Banner, Button, Card, DataTable, Dialog, Field, Input, PageHeader, Select, Spinner, formatDate } from "@yadunex/ui";
+import { Badge, PageSkeleton, Banner, Button, Card, DataTable, Dialog, Field, Input, PageHeader, Select, Spinner, formatDate, useConfirm } from "@yadunex/ui";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { useApp } from "@/lib/context";
+import { useApp, usePageCrumb } from "@/lib/context";
 import { errorText, useLoad } from "@/lib/hooks";
 
 export default function StudentPage() {
   const { id } = useParams<{ id: string }>();
   const { can, me } = useApp();
+  const confirm = useConfirm();
   const student = useLoad(() => api.get<StudentDetail>(`/students/students/${id}`), [id]);
   const [dialog, setDialog] = useState<"guardian" | "transfer" | "withdraw" | "login" | null>(null);
   const [form, setForm] = useState<Record<string, string>>({ relationship: "father" });
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const sections = useLoad(() => (dialog === "transfer" ? api.get<Page<Section>>("/academics/sections", { page_size: 200 }) : Promise.resolve({ data: [] as Section[] })), [dialog]);
 
+  usePageCrumb(student.data?.profile.display_name);
   if (student.error) return <Banner tone="danger">{student.error.status === 404 ? "Student not found." : student.error.message}</Banner>;
-  if (!student.data) return <Spinner />;
+  if (!student.data) return <PageSkeleton rows={4} />;
   const s = student.data;
   const ro = !!me.institute?.read_only;
   const staff = can("students.student.update");
@@ -72,7 +74,7 @@ export default function StudentPage() {
                     <>
                       <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={g.can_pickup} onChange={(e) => void run(() => api.patch(`/students/guardian-links/${g.link_id}`, { can_pickup: e.target.checked }), "Saved.")} /> may pick up</label>
                       <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={g.can_pay_fees} onChange={(e) => void run(() => api.patch(`/students/guardian-links/${g.link_id}`, { can_pay_fees: e.target.checked }), "Saved.")} /> may pay fees</label>
-                      <Button variant="ghost" onClick={() => void run(() => api.post(`/students/guardian-links/${g.link_id}:remove`), "Guardian unlinked.")}>Unlink</Button>
+                      <Button variant="ghost" onClick={async () => { if (await confirm({ title: `Unlink ${g.profile.display_name}?`, description: "They lose access to this student's records at once. Their other children are not affected.", confirmLabel: "Unlink guardian" })) void run(() => api.post(`/students/guardian-links/${g.link_id}:remove`), "Guardian unlinked."); }}>Unlink</Button>
                     </>) : null}
                 </div>
               </li>

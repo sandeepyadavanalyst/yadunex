@@ -129,6 +129,16 @@ class StudentUpdate(serializers.Serializer):
     custom_fields = serializers.DictField(required=False)
 
 
+#: Public sort keys → ORM fields (whitelist: clients never order by arbitrary columns).
+ORDERING = {
+    "name": "person_profile__first_name",
+    "admission_no": "admission_no",
+    "admission_date": "admission_date",
+    "section": "current_enrollment__section__name",
+    "status": "status",
+}
+
+
 class StudentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, TenantViewSet):
     module_code = "students"
     permission_map = {
@@ -161,6 +171,9 @@ class StudentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, TenantVie
                 visible = visible.filter(home_campus_id=campus)
             except Exception:  # noqa: BLE001
                 visible = visible.none()
+        if (order := qp.get("ordering", "")) and order.lstrip("-") in ORDERING:
+            field = ORDERING[order.lstrip("-")]
+            visible = visible.order_by(f"-{field}" if order.startswith("-") else field, "id")
         return visible
 
     def list(self, request):
@@ -518,5 +531,60 @@ class MyStudentsView(TenantAPIView):
                     for s in mine
                     if scoping.can_see_student(self.authz, "students.student.view", s)
                 ]
+            }
+        )
+
+
+class StudentStatsView(TenantAPIView):
+    """Dashboard figures over the students the caller may see (same scope rules as the list)."""
+
+    module_code = "students"
+    permission_map = {"get": "students.student.view"}
+
+    def get(self, request):
+        from datetime import timedelta
+
+        from django.db.models import Count
+        from django.db.models.functions import TruncMonth
+        from django.utils import timezone
+
+        visible = scoping.visible_students(self.authz, "students.student.view", Student.objects.all())
+        if visible is None:
+            raise PermissionDeniedError()
+        if campus := request.headers.get("X-Campus-Id"):
+            try:
+                visible = visible.filter(home_campus_id=campus)
+            except Exception:  # noqa: BLE001
+                visible = visible.none()
+        active = visible.exclude(status__in=Student.INACTIVE)
+        by_level = (
+            active.filter(current_enrollment__isnull=False)
+            .values(
+                "current_enrollment__section__program_level__name",
+                "current_enrollment__section__program_level__sequence",
+            )
+            .annotate(n=Count("id"))
+            .order_by(
+                "current_enrollment__section__program_level__sequence",
+                "current_enrollment__section__program_level__name",
+            )
+        )
+        since = (timezone.localdate().replace(day=1) - timedelta(days=150)).replace(day=1)
+        monthly = (
+            visible.filter(admission_date__gte=since)
+            .annotate(m=TruncMonth("admission_date"))
+            .values("m")
+            .annotate(n=Count("id"))
+            .order_by("m")
+        )
+        return Response(
+            {
+                "active": active.count(),
+                "unplaced": active.filter(current_enrollment__isnull=True).count(),
+                "by_status": {r["status"]: r["n"] for r in visible.values("status").annotate(n=Count("id")).order_by()},
+                "by_level": [
+                    {"label": r["current_enrollment__section__program_level__name"], "value": r["n"]} for r in by_level
+                ],
+                "admissions_by_month": [{"month": r["m"].isoformat()[:7], "value": r["n"]} for r in monthly],
             }
         )

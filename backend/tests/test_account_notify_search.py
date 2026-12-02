@@ -227,3 +227,52 @@ def test_search_respects_module_enablement(world):
 
         modules.disable("admissions")
     assert "applications" not in _titles(admin, "kabir")
+
+
+# --- dashboard statistics & list ordering ---------------------------------------------------------------
+def test_student_stats_are_scoped_like_the_list(world):
+    pa = people_setup(world.a, world.a_admin)
+    people_setup(world.b, world.b_admin)
+    from yadunex.modules.students import services as students_services
+
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        students_services.create_student(
+            first_name="Other", campus_id=pa["section"].campus_id, section_id=pa["other_section"].id
+        )
+    admin = client_for(world.a_admin, institute_id=world.a.id).get("/api/v1/students/stats").data
+    teacher = client_for(pa["teacher"], institute_id=world.a.id).get("/api/v1/students/stats").data
+    assert admin["active"] == 2  # B's students never count
+    assert teacher["active"] == 1  # only the class they teach
+    assert sum(r["value"] for r in admin["by_level"]) == 2
+    assert admin["admissions_by_month"][-1]["value"] >= 2
+    outsider, _ = invite(world.a, world.a_admin, "nostudents@alpha.test")
+    assert client_for(outsider, institute_id=world.a.id).get("/api/v1/students/stats").status_code == 403
+
+
+def test_application_stats_are_scoped(world):
+    people_setup(world.a, world.a_admin)
+    people_setup(world.b, world.b_admin)
+    a = client_for(world.a_admin, institute_id=world.a.id).get("/api/v1/admissions/stats").data
+    assert a["by_status"] == {"submitted": 1} and a["awaiting_review"] == 1
+    assert sum(w["value"] for w in a["received_by_week"]) == 1
+
+
+def test_student_list_ordering_is_whitelisted(world):
+    pa = people_setup(world.a, world.a_admin)
+    from yadunex.modules.students import services as students_services
+
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        students_services.create_student(
+            first_name="Zara", campus_id=pa["section"].campus_id, section_id=pa["section"].id
+        )
+    admin = client_for(world.a_admin, institute_id=world.a.id)
+
+    def names(o):
+        return [
+            s["profile"]["first_name"] for s in admin.get("/api/v1/students/students", {"ordering": o}).data["data"]
+        ]
+
+    assert names("name") == ["Aarav", "Zara"]
+    assert names("-name") == ["Zara", "Aarav"]
+    # Unknown or injected keys fall back to the default order instead of erroring or leaking columns.
+    assert names("person_profile__date_of_birth") == ["Aarav", "Zara"]

@@ -18,5 +18,5 @@ MANIFEST = ModuleManifest(
         ),
         Perm("timetable.timetable.publish", "Publish timetables", default_roles=("coordinator", "campus_admin")),
     ),
-    nav=(NavItem("timetable", "Timetable", "/timetable", "timetable.timetable.view", "calendar"),),
+    nav=(NavItem("timetable", "Timetable", "/timetable", "timetable.timetable.view", "calendar", group="Academics"),),
 )

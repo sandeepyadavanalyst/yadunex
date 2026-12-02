@@ -16,6 +16,15 @@ MANIFESTS = [
             Perm("billing.invoice.view", "View subscription invoices", default_roles=("finance_manager",)),
             Perm("billing.subscription.update", "Request plan changes", sensitive=True),
         ),
-        nav=(NavItem("billing", "Plan & billing", "/billing", "billing.subscription.view", "credit-card"),),
+        nav=(
+            NavItem(
+                "billing",
+                "Plan & billing",
+                "/billing",
+                "billing.subscription.view",
+                "credit-card",
+                group="Administration",
+            ),
+        ),
     ),
 ]

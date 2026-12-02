@@ -26,5 +26,5 @@ MANIFEST = ModuleManifest(
             default_roles=("campus_admin", "director"),
         ),
     ),
-    nav=(NavItem("admissions", "Admissions", "/admissions", "admissions.application.view", "inbox"),),
+    nav=(NavItem("admissions", "Admissions", "/admissions", "admissions.application.view", "inbox", group="People"),),
 )

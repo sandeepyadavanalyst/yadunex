@@ -31,6 +31,6 @@ MANIFESTS = [
                 description="Minimum password length (platform floor is 10)",
             ),
         ),
-        nav=(NavItem("iam", "Users & Roles", "/iam", "iam.member.view", "users"),),
+        nav=(NavItem("iam", "Users & Roles", "/iam", "iam.member.view", "users", group="Administration"),),
     ),
 ]

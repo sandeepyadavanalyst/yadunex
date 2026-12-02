@@ -15,6 +15,6 @@ MANIFESTS = [
             ),
             Perm("config.setting.configure", "Change settings", sensitive=True, default_roles=("campus_admin",)),
         ),
-        nav=(NavItem("settings", "Settings", "/settings", "config.setting.view", "settings"),),
+        nav=(NavItem("settings", "Settings", "/settings", "config.setting.view", "settings", group="Administration"),),
     ),
 ]

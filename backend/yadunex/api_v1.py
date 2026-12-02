@@ -119,6 +119,8 @@ urlpatterns = [
     path("students/promotions", students_api.PromotionView.as_view()),
     re_path(r"^students/imports:(?P<mode>preview|commit)$", students_api.ImportView.as_view()),
     path("students/me", students_api.MyStudentsView.as_view()),
+    path("students/stats", students_api.StudentStatsView.as_view()),
+    path("admissions/stats", admissions_api.ApplicationStatsView.as_view()),
     re_path(
         r"^admissions/cycles/(?P<pk>[0-9a-f-]{36}):(?P<status>open|closed|draft)$",
         admissions_api.CycleStatusView.as_view(),

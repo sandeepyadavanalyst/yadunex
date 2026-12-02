@@ -1,7 +1,7 @@
 "use client";
 
 import type { PublicAdmissions } from "@yadunex/api-client";
-import { Banner, Button, Card, Field, Input, Select, Spinner, brandVariables } from "@yadunex/ui";
+import { Banner, Button, Card, Field, Input, Select, Spinner, brandVariables, DraftStatus, useDraft } from "@yadunex/ui";
 import { useParams } from "next/navigation";
 import { type CSSProperties, type FormEvent, useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -14,8 +14,13 @@ export default function Apply() {
   const [page, setPage] = useState<PublicAdmissions | null>(null);
   const [missing, setMissing] = useState(false);
   const [cycleId, setCycleId] = useState("");
-  const [form, setForm] = useState<Record<string, string>>({ relationship: "mother" });
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  // Drafts survive an accidental reload or a dropped connection; sessionStorage, so not kept on a shared PC.
+  const formDraft = useDraft<Record<string, string>>(`apply.${slug}.form`, { relationship: "mother" });
+  const answersDraft = useDraft<Record<string, string>>(`apply.${slug}.answers`, {});
+  const form = formDraft.value;
+  const setForm = formDraft.setValue;
+  const answers = answersDraft.value;
+  const setAnswers = answersDraft.setValue;
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,6 +50,8 @@ export default function Apply() {
           email: form.guardian_email, phone: form.guardian_phone ?? "", relationship: form.relationship }],
         form_data: answers,
       });
+      formDraft.clear();
+      answersDraft.clear();
       setDone(r.application_no);
     } catch (err) {
       setError(errorText(err));
@@ -63,6 +70,16 @@ export default function Apply() {
         <Banner tone="info">There are no open admission cycles right now.</Banner>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-4">
+          <DraftStatus
+            savedAt={formDraft.savedAt ?? answersDraft.savedAt}
+            restored={formDraft.restored || answersDraft.restored}
+            onDiscard={() => {
+              formDraft.clear();
+              answersDraft.clear();
+              setForm({ relationship: "mother" });
+              setAnswers({});
+            }}
+          />
           {error ? <Banner tone="danger">{error}</Banner> : null}
           {page.cycles.length > 1 ? (
             <Field label="Admission cycle">{(p) => (

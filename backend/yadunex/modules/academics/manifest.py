@@ -59,5 +59,5 @@ MANIFEST = ModuleManifest(
             description="What program levels are called",
         ),
     ),
-    nav=(NavItem("academics", "Academics", "/academics", "academics.section.view", "book"),),
+    nav=(NavItem("academics", "Academics", "/academics", "academics.section.view", "book", group="Academics"),),
 )

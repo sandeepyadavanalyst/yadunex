@@ -225,7 +225,7 @@ def _tenant_context_payload(ctx) -> dict:
         visible_campuses = {str(c) for c in campus_names}
     profile = PersonProfile.objects.filter(membership_id=ctx.membership_id).first()
     nav = [
-        {"key": n.key, "label": n.label, "path": n.path, "icon": n.icon}
+        {"key": n.key, "label": n.label, "path": n.path, "icon": n.icon, "group": n.group}
         for m in registry.all()
         if m.code in enabled
         for n in m.nav

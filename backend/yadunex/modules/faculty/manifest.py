@@ -15,7 +15,7 @@ MANIFESTS = [
                 "faculty.profile.update", "Edit faculty records and campus allocations", default_roles=("campus_admin",)
             ),
         ),
-        nav=(NavItem("faculty", "Faculty", "/people/faculty", "faculty.profile.view", "user-check"),),
+        nav=(NavItem("faculty", "Faculty", "/people/faculty", "faculty.profile.view", "user-check", group="People"),),
     ),
     ModuleManifest(
         code="staff",
@@ -27,6 +27,6 @@ MANIFESTS = [
             Perm("staff.profile.create", "Add staff", default_roles=("campus_admin",)),
             Perm("staff.profile.update", "Edit staff records", default_roles=("campus_admin",)),
         ),
-        nav=(NavItem("staff", "Staff", "/people/staff", "staff.profile.view", "briefcase"),),
+        nav=(NavItem("staff", "Staff", "/people/staff", "staff.profile.view", "briefcase", group="People"),),
     ),
 ]

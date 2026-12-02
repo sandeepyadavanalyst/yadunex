@@ -1,18 +1,37 @@
-/* YADUNEX design tokens (docs/10-ui-ux-design-system.md §2) — Tailwind v4 theme.
-   --color-brand is overridden at runtime with the tenant's validated brand colour. */
-@theme {
-  --font-sans: "Inter", "Noto Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+/* YADUNEX design tokens (docs/10-ui-ux-design-system.md §2), Tailwind v4 theme.
+ *
+ * Every colour utility (bg-surface, text-text-muted, border-border…) resolves to a CSS variable, so the dark
+ * theme only re-points variables: components never need `dark:` variants. The tenant brand colour arrives as
+ * --brand-l / --brand-d (light and dark variants, contrast-checked in @yadunex/ui brandVariables()).
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-  --color-brand: #1d4ed8;
-  --color-brand-strong: #1e40af;
-  --color-on-brand: #ffffff;
+/* `static`: emit every variable even when no utility uses it. Charts, the focus ring and the dark theme read
+   some of these through var() only, and Tailwind would otherwise drop them. */
+@theme static {
+  /* Typography: Inter with Noto Sans for Indic scripts. Scale = Tailwind's (xs 12 → 3xl 30) plus display. */
+  --font-sans: "Inter", "Noto Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-display: 2.25rem;
+  --text-display--line-height: 2.5rem;
+  --text-display--font-weight: 650;
+
+  /* Colour roles (light). Overridden for dark below. */
+  --color-brand: var(--brand, #1d4ed8);
+  --color-brand-strong: var(--brand-strong, #1e40af);
+  --color-brand-soft: var(--brand-soft, #dbeafe);
+  --color-on-brand: var(--on-brand, #ffffff);
 
   --color-surface: #ffffff;
   --color-surface-sunken: #f8fafc;
+  --color-surface-raised: #ffffff;
+  --color-overlay: rgb(15 23 42 / 0.45);
   --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
   --color-text: #0f172a;
   --color-text-muted: #475569;
   --color-text-disabled: #94a3b8;
+  --color-focus: #2563eb;
 
   --color-success: #15803d;
   --color-success-soft: #dcfce7;
@@ -20,26 +39,141 @@
   --color-warning-soft: #fef3c7;
   --color-danger: #b91c1c;
   --color-danger-soft: #fee2e2;
+  --color-on-danger: #ffffff;
   --color-info: #0369a1;
   --color-info-soft: #e0f2fe;
+
+  /* Categorical chart palette: fixed order, never cycled; validated with the dataviz palette checker
+     (CVD ΔE ≥ 10 adjacent, normal-vision ΔE ≥ 20). Slots 2–5 are < 3:1 on white, so every chart ships
+     direct value labels and a table view. A 7th series folds into "Other". */
+  --color-chart-1: #257de0;
+  --color-chart-2: #f47230;
+  --color-chart-3: #00b894;
+  --color-chart-4: #f2a600;
+  --color-chart-5: #ee7fac;
+  --color-chart-6: #008a17;
+  --color-chart-grid: #e2e8f0;
+
+  /* Spacing: Tailwind's 4 px grid (1 = 4 px). Layout rhythm: 4 / 8 / 12 / 16 / 24 / 32 / 48. */
 
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-md: 0 4px 12px rgb(15 23 42 / 0.08), 0 2px 4px rgb(15 23 42 / 0.05);
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.12), 0 4px 8px rgb(15 23 42 / 0.06);
+  --shadow-xl: 0 24px 48px rgb(15 23 42 / 0.18);
+
+  --animate-skeleton: skeleton 1.4s ease-in-out infinite;
+  --animate-toast-in: toast-in 160ms ease-out;
+  @keyframes skeleton {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 :root {
   color-scheme: light;
+  --brand: var(--brand-l, #1d4ed8);
+  --brand-strong: var(--brand-strong-l, #1e40af);
+  --brand-soft: var(--brand-soft-l, #dbeafe);
+  --on-brand: #ffffff;
 }
 
-*:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 2px;
+/* Dark theme. Contrast targets: text ≥ 7:1, muted ≥ 4.5:1, status colours ≥ 4.5:1 on their soft fills. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --brand: var(--brand-d, #60a5fa);
+  --brand-strong: var(--brand-strong-d, #93c5fd);
+  --brand-soft: var(--brand-soft-d, #172554);
+  --on-brand: #0b1220;
+
+  --color-surface: #111827;
+  --color-surface-sunken: #0b1220;
+  --color-surface-raised: #1f2937;
+  --color-overlay: rgb(0 0 0 / 0.6);
+  --color-border: #2b3646;
+  --color-border-strong: #3f4b5d;
+  --color-text: #e5e7eb;
+  --color-text-muted: #9ca3af;
+  --color-text-disabled: #6b7280;
+  --color-focus: #60a5fa;
+
+  --color-success: #4ade80;
+  --color-success-soft: #052e16;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #3b2506;
+  --color-danger: #f87171;
+  --color-danger-soft: #3f0d0d;
+  --color-on-danger: #1f0707;
+  --color-info: #38bdf8;
+  --color-info-soft: #082f49;
+
+  /* Same hues stepped for the dark surface (validated against #111827, all ≥ 3:1). */
+  --color-chart-1: #338ced;
+  --color-chart-2: #e76624;
+  --color-chart-3: #00a888;
+  --color-chart-4: #d28e05;
+  --color-chart-5: #e24d8b;
+  --color-chart-6: #0aac23;
+  --color-chart-grid: #2b3646;
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+  --shadow-xl: 0 24px 48px rgb(0 0 0 / 0.6);
+}
+
+/* In the base layer so components can restyle (never remove) the focus indicator with utilities. */
+@layer base {
+  *:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-brand-soft);
+  }
+}
+
+/* Switching theme must not animate every coloured element on the page (applyTheme sets this for two frames). */
+.yx-theme-switching,
+.yx-theme-switching * {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* Print / "Save as PDF": drop the app chrome, keep the content. */
+@media print {
+  [data-print="hide"] {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
   }
 }

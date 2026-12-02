@@ -10,6 +10,7 @@
     "e2e": "./e2e/run.sh"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
     "playwright": "1.63.0"
   }
 }
