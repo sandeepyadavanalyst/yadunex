@@ -1,0 +1,149 @@
+// Full-stack journey across the platform console and the tenant portal (real backend, real database).
+import { createHmac } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const ADMIN = "http://127.0.0.1:3001";
+const WEB = "http://127.0.0.1:3000";
+const OUT = process.env.YX_OUT;
+const MAIL_DIR = process.env.YX_EMAIL_FILE_PATH;
+
+function totp(secret, offset = 0) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const c of secret.replace(/=+$/, "")) bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + offset));
+  const h = createHmac("sha1", key).update(counter).digest();
+  const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+function inviteToken(email) {
+  for (const f of readdirSync(MAIL_DIR).sort().reverse()) {
+    const body = readFileSync(join(MAIL_DIR, f), "utf8").replace(/=\r?\n/g, "");
+    if (body.includes(email)) return body.match(/token=([^\s]+)/)[1];
+  }
+  throw new Error(`no invitation for ${email}`);
+}
+
+const step = (msg) => console.log(`  ✓ ${msg}`);
+const expect = (cond, msg) => {
+  if (!cond) throw new Error(`FAILED: ${msg}`);
+};
+
+const browser = await chromium.launch();
+try {
+  // ---------------- Platform console ----------------
+  const admin = await (await browser.newContext({ viewport: { width: 1360, height: 860 } })).newPage();
+  await admin.goto(`${ADMIN}/login`);
+  await admin.getByLabel("Email").fill("root@yadunex.test");
+  await admin.getByLabel("Password").fill("Platform-Admin-Pass-2026!");
+  await admin.getByRole("button", { name: "Sign in" }).click();
+  await admin.waitForURL(`${ADMIN}/mfa-setup`);
+  step("platform console forces MFA enrolment for staff without a second factor");
+  await admin.getByRole("button", { name: "Start setup" }).click();
+  const secret = (await admin.getByTestId("totp-secret").textContent()).trim();
+  await admin.getByLabel("Enter the 6-digit code to confirm").fill(totp(secret));
+  await admin.getByRole("button", { name: "Confirm and continue" }).click();
+  await admin.getByRole("heading", { name: "Platform dashboard" }).waitFor();
+  step("MFA enrolled; console unlocked");
+
+  await admin.getByRole("link", { name: "Institutes" }).click();
+  await admin.getByRole("button", { name: "Onboard institute" }).click();
+  await admin.getByLabel("Display name").fill("Sunrise Academy");
+  await admin.getByLabel("Legal name").fill("Sunrise Education Trust");
+  await admin.getByLabel("Subdomain").fill("sunrise");
+  await admin.getByLabel("Time zone").fill("Asia/Kolkata");
+  await admin.getByLabel("Currency").fill("INR");
+  await admin.getByRole("button", { name: "Add campus" }).click();
+  await admin.getByLabel("Campus 2 code").fill("NORTH");
+  await admin.getByLabel("Campus 2 name").fill("North Campus");
+  await admin.getByLabel("Admin email").fill("principal@sunrise.test");
+  await admin.getByLabel("Admin first name").fill("Priya");
+  await admin.getByRole("button", { name: "Create institute" }).click();
+  await admin.getByRole("link", { name: "Sunrise Academy" }).waitFor();
+  await admin.screenshot({ path: `${OUT}/01-console-institutes.png` });
+  step("institute onboarded from the console");
+
+  // ---------------- Invitation → portal ----------------
+  const web = await (await browser.newContext({ viewport: { width: 1360, height: 860 } })).newPage();
+  await web.goto(`${WEB}/accept-invite?token=${encodeURIComponent(inviteToken("principal@sunrise.test"))}`);
+  await web.getByLabel("Password").fill("Sunrise-Principal-1!");
+  await web.getByRole("button", { name: "Accept invitation" }).click();
+  await web.getByText("You're in").waitFor();
+  step("invitation accepted via the emailed link");
+
+  await web.goto(`${WEB}/login`);
+  await web.getByLabel("Email or phone").fill("principal@sunrise.test");
+  await web.getByLabel("Password").fill("Sunrise-Principal-1!");
+  await web.getByRole("button", { name: "Sign in" }).click();
+  await web.getByRole("heading", { name: /Welcome/ }).waitFor();
+  const cookies = await web.context().cookies();
+  expect(cookies.every((c) => c.httpOnly && c.sameSite === "Strict"), "auth cookies must be httpOnly + SameSite=Strict");
+  expect(!(await web.evaluate(() => document.cookie)).includes("yxw_"), "tokens must not be readable by JavaScript");
+  await web.getByText("member.join").waitFor(); // recent activity loaded
+  await web.screenshot({ path: `${OUT}/02-portal-dashboard.png` });
+  step("signed in to the portal; tokens are httpOnly and invisible to JavaScript");
+
+  await web.getByRole("link", { name: "Campuses" }).click();
+  await web.getByRole("link", { name: "North Campus" }).waitFor();
+  step("campuses listed from the tenant API");
+
+  await web.getByRole("link", { name: "Settings" }).click();
+  const dateRow = web.getByRole("row", { name: /Date display format/ });
+  await dateRow.getByRole("button", { name: "Edit" }).click();
+  const dialog = web.getByRole("dialog");
+  await dialog.getByLabel("Value", { exact: true }).selectOption("YYYY-MM-DD");
+  await dialog.getByLabel("Reason for change").fill("ISO dates across the group");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await dateRow.getByText("YYYY-MM-DD").waitFor();
+  await web.getByLabel("Campus").selectOption({ label: "North Campus" });
+  await web.getByText("Showing effective values for: North Campus").waitFor();
+  await web.getByRole("row", { name: /Date display format/ }).getByText("institute", { exact: true }).waitFor();
+  await web.screenshot({ path: `${OUT}/03-portal-settings-campus.png` });
+  step("institute setting changed; campus view shows the inherited value");
+  await web.getByLabel("Campus").selectOption({ label: "All my campuses" });
+
+  await web.goto(`${WEB}/settings/modules`);
+  await web.getByRole("row", { name: /Student Attendance/ }).getByRole("button", { name: "Enable" }).click();
+  await web.getByText(/Enable required modules first/).waitFor();
+  await web.getByRole("button", { name: "Enable with dependencies" }).click();
+  await web.getByText("Student Attendance enabled.").waitFor();
+  step("module enablement enforces dependencies");
+
+  // ---------------- Security checks from the browser ----------------
+  const status = (path, init) => web.evaluate(async ([p, i]) => (await fetch(p, i)).status, [path, init]);
+  expect((await status("/bff/platform/dashboard")) === 404, "portal BFF must not proxy the platform API");
+  expect(
+    (await status("/bff/campuses", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })) === 403,
+    "unsafe request without the CSRF header must be rejected",
+  );
+  step("portal cannot reach the platform realm; CSRF header enforced");
+
+  // ---------------- Suspension → read-only ----------------
+  await admin.getByRole("link", { name: "Sunrise Academy" }).click();
+  await admin.getByRole("button", { name: "Suspend" }).click();
+  await admin.getByLabel(/Reason/).fill("Invoice overdue");
+  await admin.getByRole("button", { name: "Confirm" }).click();
+  await admin.getByText("suspended", { exact: true }).waitFor();
+  await web.goto(`${WEB}/campuses`);
+  await web.getByText(/read-only mode/).waitFor();
+  await web.getByRole("link", { name: "North Campus" }).waitFor(); // reads still work while suspended
+  expect((await web.getByRole("button", { name: "Add campus" }).count()) === 0, "write actions hidden while read-only");
+  await web.screenshot({ path: `${OUT}/04-portal-read-only.png` });
+  step("suspension puts the tenant in read-only mode immediately");
+
+  console.log("\nE2E passed");
+} catch (err) {
+  for (const [i, ctx] of browser.contexts().entries())
+    for (const [j, page] of ctx.pages().entries()) await page.screenshot({ path: `${OUT}/failure-${i}-${j}.png` }).catch(() => {});
+  throw err;
+} finally {
+  await browser.close();
+}

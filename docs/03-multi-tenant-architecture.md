@@ -159,15 +159,16 @@ self / linked-student (relationship scopes, used for Student & Guardian)
 A role assigned at a node grants its permissions over that node and **all descendants**. Org units may span campuses (for example an institute-wide "Department of Mathematics"). In that case the org-unit scope is intersected with the user's campus scopes when both exist (see RBAC doc §4).
 
 ### 3.2 Inheritance vs override of configuration (institute → campus)
-For every configuration key, the institute admin chooses one of these modes:
+Each configuration key has an institute-level **override mode**:
 
 | Mode | Behaviour |
 |---|---|
-| `inherit` (default) | The campus uses the institute value. |
-| `override_allowed` | A campus admin may set a campus value. Otherwise it inherits. |
-| `locked` | Only the institute value applies. Campus overrides are rejected (and existing ones ignored and flagged). |
+| `override_allowed` (default) | A campus inherits the institute value unless a campus override exists. |
+| `locked` | Only the institute value applies. Existing campus overrides are ignored and new ones are rejected (`409`). |
 
-The same mechanism covers "shared or independent" academic and fee configuration. For example, a fee structure can be `institute`-owned (shared by campuses) or `campus`-owned. This is expressed by a nullable `campus_id` on the configuration-bearing entity plus the resolution rules.
+A setting's definition declares the scopes it supports (`institute`, `campus`). A campus-scoped user can only change values for their own campus. The same idea, a nullable `campus_id` plus resolution rules, applies to configuration-bearing entities such as fee structures.
+
+> Implementation note (Phase 2): the earlier draft listed a third mode, `inherit`. It behaved identically to `locked` for campuses and was dropped to keep the model simple. Recorded in the Phase 2 review.
 
 ## 4. Tenant model
 

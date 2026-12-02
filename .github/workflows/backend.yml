@@ -1,0 +1,43 @@
+name: backend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["backend/**", "infra/postgres/**", ".github/workflows/backend.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - name: Bootstrap database roles (owner + RLS-bound app role)
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f ../infra/postgres/init.sql
+      - name: Install
+        run: uv sync --frozen
+      - name: Lint & format
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Migrations are in sync with models
+        run: uv run python manage.py makemigrations --check --dry-run
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+      - name: Tests (incl. tenant-isolation suite)
+        run: uv run pytest -q

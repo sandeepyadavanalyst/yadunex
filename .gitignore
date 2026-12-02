@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+*.sqlite3
+node_modules/
+.DS_Store
+e2e/out/
+.next/
+backend/config/settings/e2e_local.py
+*.tsbuildinfo
+next-env.d.ts

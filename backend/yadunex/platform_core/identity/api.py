@@ -1,0 +1,267 @@
+from rest_framework import serializers
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from yadunex.platform_core.common.api import ContextCleanupMixin
+from yadunex.platform_core.common.context import get_current
+from yadunex.platform_core.common.errors import NotFoundError
+
+from . import services
+from .models import AuthSession
+
+
+class _Public(ContextCleanupMixin, APIView):
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+
+class LoginSerializer(serializers.Serializer):
+    identifier = serializers.CharField(max_length=254)
+    password = serializers.CharField(max_length=256, trim_whitespace=False)
+    institute_id = serializers.UUIDField(required=False, allow_null=True)
+    client_type = serializers.ChoiceField(choices=["web", "ios", "android"], default="web")
+    device_name = serializers.CharField(max_length=128, required=False, default="")
+
+
+class LoginView(_Public):
+    manages_own_transactions = True  # see api_v1.py: wrapped in non_atomic_requests
+
+    def post(self, request):
+        s = LoginSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        institute_id = d.get("institute_id") or _host_institute_id(request)
+        result = services.login(
+            d["identifier"],
+            d["password"],
+            client_type=d["client_type"],
+            device_name=d["device_name"],
+            institute_id=institute_id,
+        )
+        return Response(_with_memberships(result))
+
+
+class MfaVerifySerializer(serializers.Serializer):
+    mfa_token = serializers.CharField()
+    code = serializers.RegexField(r"^\d{6}$")
+    institute_id = serializers.UUIDField(required=False, allow_null=True)
+    client_type = serializers.ChoiceField(choices=["web", "ios", "android"], default="web")
+    device_name = serializers.CharField(max_length=128, required=False, default="")
+
+
+class MfaVerifyView(_Public):
+    manages_own_transactions = True  # see api_v1.py: wrapped in non_atomic_requests
+
+    def post(self, request):
+        s = MfaVerifySerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        result = services.complete_mfa(
+            d["mfa_token"],
+            d["code"],
+            client_type=d["client_type"],
+            device_name=d["device_name"],
+            institute_id=d.get("institute_id") or _host_institute_id(request),
+        )
+        return Response(_with_memberships(result))
+
+
+class RefreshView(_Public):
+    manages_own_transactions = True  # see api_v1.py: wrapped in non_atomic_requests
+
+    def post(self, request):
+        token = request.data.get("refresh_token")
+        if not isinstance(token, str) or not token:
+            raise serializers.ValidationError({"refresh_token": ["This field is required."]})
+        return Response(services.refresh(token))
+
+
+class AcceptInviteSerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=200)
+    password = serializers.CharField(max_length=256, trim_whitespace=False)
+
+
+class AcceptInviteView(_Public):
+    def post(self, request):
+        from yadunex.platform_core.tenancy.services import accept_invitation
+
+        s = AcceptInviteSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        user, membership = accept_invitation(token=s.validated_data["token"], password=s.validated_data["password"])
+        return Response({"status": "accepted", "institute_id": str(membership.tenant_id)})
+
+
+def _host_institute_id(request):
+    from yadunex.platform_core.tenancy.services import resolve_host
+
+    inst = resolve_host(request.get_host())
+    return inst.id if inst else None
+
+
+def _with_memberships(result: dict) -> dict:
+    if result.get("mfa_required"):
+        return result
+    from yadunex.platform_core.tenancy.services import memberships_for_user
+
+    session = AuthSession.objects.select_related("user").get(id=result["session_id"])
+    return {**result, "memberships": memberships_for_user(session.user)}
+
+
+class _Authed(ContextCleanupMixin, APIView):
+    permission_classes = [IsAuthenticated]
+
+
+class LogoutView(_Authed):
+    def post(self, request):
+        services.revoke_session(request.auth_session)
+        return Response(status=204)
+
+
+class SwitchInstituteView(_Authed):
+    def post(self, request):
+        institute_id = request.data.get("institute_id")
+        try:
+            import uuid
+
+            institute_id = uuid.UUID(str(institute_id))
+        except ValueError:
+            raise NotFoundError("Institute not found") from None
+        return Response(services.switch_institute(request.auth_session, institute_id))
+
+
+class SessionsView(_Authed):
+    def get(self, request):
+        rows = AuthSession.objects.filter(user=request.user, revoked_at__isnull=True).order_by("-last_used_at")
+        return Response(
+            {
+                "data": [
+                    {
+                        "id": str(s.id),
+                        "client_type": s.client_type,
+                        "device_name": s.device_name,
+                        "ip": s.ip,
+                        "user_agent": s.user_agent,
+                        "last_used_at": s.last_used_at,
+                        "current": s.id == request.auth_session.id,
+                        "institute_id": str(s.tenant_id) if s.tenant_id else None,
+                    }
+                    for s in rows
+                ]
+            }
+        )
+
+
+class RevokeSessionView(_Authed):
+    def post(self, request, pk):
+        session = AuthSession.objects.filter(id=pk, user=request.user).first()
+        if session is None:
+            raise NotFoundError()
+        services.revoke_session(session, "user_revoked")
+        return Response(status=204)
+
+
+class TotpEnrollView(_Authed):
+    def post(self, request):
+        return Response(services.enroll_totp(request.user))
+
+
+class TotpConfirmView(_Authed):
+    def post(self, request):
+        code = str(request.data.get("code", ""))
+        services.confirm_totp(request.user, request.auth_session, code)
+        return Response({"status": "enabled"})
+
+
+class MeContextView(_Authed):
+    """Drives dynamic UI (docs/09 §6). UI hints only — the server enforces everything independently."""
+
+    def get(self, request):
+        from yadunex.platform_core.tenancy.services import memberships_for_user
+
+        user = request.user
+        body = {
+            "user": {
+                "id": str(user.id),
+                "email": user.email,
+                "locale": user.preferred_locale,
+                "mfa_enabled": services.confirmed_totp(user) is not None,
+            },
+            "memberships": memberships_for_user(user),
+            "institute": None,
+        }
+        ctx = get_current()
+        if ctx is not None:
+            body.update(_tenant_context_payload(ctx))
+        return Response(body)
+
+
+def _tenant_context_payload(ctx) -> dict:
+    from yadunex.platform_core.common.modules import registry
+    from yadunex.platform_core.modules import services as modules
+    from yadunex.platform_core.rbac.authorizer import Authorizer
+    from yadunex.platform_core.rbac.models import RoleAssignment
+    from yadunex.platform_core.tenancy.models import Campus, Institute, PersonProfile
+
+    inst = Institute.objects.get(id=ctx.tenant_id)
+    authz = Authorizer.for_context(ctx)
+    permissions = authz.effective_codes([p.code for p in registry.permissions()])
+    enabled = modules.enabled_codes()
+    campus_names = dict(Campus.objects.values_list("id", "name"))
+    assignments = RoleAssignment.objects.filter(membership_id=ctx.membership_id, valid_to__isnull=True).select_related(
+        "role"
+    )
+    visible_campuses = {str(a.scope_id) for a in assignments if a.scope_type == "campus"}
+    if any(a.scope_type == "institute" for a in assignments):
+        visible_campuses = {str(c) for c in campus_names}
+    profile = PersonProfile.objects.filter(membership_id=ctx.membership_id).first()
+    nav = [
+        {"key": n.key, "label": n.label, "path": n.path, "icon": n.icon}
+        for m in registry.all()
+        if m.code in enabled
+        for n in m.nav
+        if n.permission in permissions
+    ]
+    return {
+        "institute": {
+            "id": str(inst.id),
+            "slug": inst.slug,
+            "name": inst.display_name,
+            "branding": inst.branding,
+            "status": inst.status,
+            "read_only": inst.read_only,
+            "timezone": inst.default_timezone,
+            "currency": inst.default_currency,
+            "locale": inst.default_locale,
+        },
+        "profile": {"display_name": profile.display_name} if profile else None,
+        "campuses": sorted(
+            [
+                {"id": c, "name": campus_names[uuid_key]}
+                for uuid_key in campus_names
+                if (c := str(uuid_key)) in visible_campuses
+            ],
+            key=lambda c: c["name"],
+        ),
+        "roles": [
+            {
+                "assignment_id": str(a.id),
+                "role": a.role.name,
+                "role_code": a.role.code,
+                "scope": {
+                    "type": a.scope_type,
+                    "id": str(a.scope_id) if a.scope_id else None,
+                    "name": campus_names.get(a.scope_id) if a.scope_type == "campus" else inst.display_name,
+                },
+            }
+            for a in assignments
+        ],
+        "modules": {m["code"]: {"enabled": m["enabled"], "entitled": m["entitled"]} for m in modules.tenant_catalog()},
+        "permissions": permissions,
+        "navigation": nav,
+        "rbac_version": inst.rbac_version,
+        "config_version": inst.config_version,
+    }
