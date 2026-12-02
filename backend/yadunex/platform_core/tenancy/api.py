@@ -158,7 +158,7 @@ class MemberSerializer(serializers.ModelSerializer):
 class InviteSerializer(serializers.Serializer):
     email = serializers.EmailField()
     first_name = serializers.CharField(max_length=100)
-    last_name = serializers.CharField(max_length=100, required=False, default="")
+    last_name = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     member_type = serializers.ChoiceField(choices=Membership.MemberType.choices)
     primary_campus_id = serializers.UUIDField(required=False, allow_null=True)
     role_id = serializers.UUIDField(required=False, allow_null=True)

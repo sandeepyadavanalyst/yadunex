@@ -85,6 +85,12 @@ def test_onboarding_creates_isolated_ready_to_use_tenant(world, django_capture_o
     assert all(m["slug"] != "charlie" for m in client_for(world.root).get("/api/v1/me/context").data["memberships"])
 
 
+def test_onboarding_accepts_blank_optional_last_name(world):
+    """Regression (found by E2E): forms send "" for optional fields."""
+    body = {**ONBOARD, "admin": {"email": "x@charlie.test", "first_name": "X", "last_name": ""}}
+    assert platform_client(world.root).post("/platform/v1/institutes", body, format="json").status_code == 201
+
+
 def test_onboarding_validation(world):
     c = platform_client(world.root)
     for bad in (

@@ -8,3 +8,8 @@ __pycache__/
 *.sqlite3
 node_modules/
 .DS_Store
+e2e/out/
+.next/
+backend/config/settings/e2e_local.py
+*.tsbuildinfo
+next-env.d.ts

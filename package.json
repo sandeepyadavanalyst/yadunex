@@ -1,0 +1,15 @@
+{
+  "name": "yadunex",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @yadunex/web dev",
+    "dev:admin": "pnpm --filter @yadunex/admin dev",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r --filter ./apps/* build",
+    "e2e": "./e2e/run.sh"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
