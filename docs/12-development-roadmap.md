@@ -1,0 +1,77 @@
+# YADUNEX — Development Roadmap (Deliverable #16)
+
+## 1. Team assumption (for estimates)
+Durations assume one core team: 1 tech lead/architect, 4 backend, 2 web, 2 mobile, 1 QA automation, 1 DevOps (0.5–1), 1 product designer, 1 product manager. Estimates are ranges. Each phase ends with a **gate review** (exit criteria below). Adding a second squad from Phase 5 roughly halves Phases 7–8.
+
+## 2. Phase plan
+
+```mermaid
+gantt
+    title YADUNEX delivery plan (indicative)
+    dateFormat  YYYY-MM-DD
+    axisFormat  %b %y
+    section Foundation
+    P1 Discovery & Architecture        :p1, 2026-12-07, 4w
+    P2 Platform Foundation             :p2, after p1, 10w
+    P3 SaaS Management                 :p3, after p2, 5w
+    section Core ERP
+    P4 Academic Foundation             :p4, after p3, 6w
+    P5 People Management               :p5, after p4, 6w
+    P6 Operational ERP                 :p6, after p5, 8w
+    P7 Finance & Examinations          :p7, after p6, 10w
+    section Extended
+    P8 Extended ERP                    :p8, after p7, 14w
+    section Clients
+    P9 Web portal (continuous)         :p9a, after p2, 60w
+    P9 Mobile apps (from P5)           :p9b, after p4, 50w
+    section Release
+    Pilot (R1) with 3-5 institutes     :milestone, m1, after p7, 0d
+    P10 Hardening & Commercial GA      :p10, after p7, 8w
+```
+
+The web portal and the mobile apps are **built alongside each backend phase**, not as a separate phase at the end. The "Phase 9" bar shows that continuous work. Each backend feature is "done" only when its web UI (and its mobile UI if it is in mobile scope) ships with it.
+
+| Phase | Scope | Key deliverables | Exit criteria (gate) |
+|---|---|---|---|
+| **P1 Discovery & Architecture** (this set of docs) | Brief §19 deliverables | Approved docs; resolved open decisions; clickable Figma prototype of the shell and three dashboards; repo skeleton; CI pipeline | Architecture sign-off; ADRs accepted; backlog for P2–P4 groomed |
+| **P2 Platform Foundation** | Identity, auth (pwd, MFA-TOTP, sessions), tenancy, RLS framework, platform console v1, institute onboarding, campus, org units, RBAC engine, config engine, audit, numbering, files, notify-core, outbox, module framework | Running multi-tenant platform with two demo tenants | Isolation suite green on all endpoints; RLS linter in CI; RBAC acceptance tests; pen-test of auth (internal); p95 < 200 ms on core endpoints |
+| **P3 SaaS Management** | Plans/versions, subscriptions & lifecycle, entitlements & quotas, module enable/disable with dependencies, SaaS invoicing, usage metering, platform dashboard v1 | Super Admin can sell, trial, upgrade, suspend, reactivate | Lifecycle state machine fully tested; entitlement enforcement on all module endpoints (meta-test); suspension → read-only verified |
+| **P4 Academic Foundation** | Academic years, terms, programs, curriculum, subjects, sections, subject offerings, teaching assignments, calendars/holidays, rooms, timetable v1 | K-12, college and coaching templates configurable without code | Three reference institutes configured purely via UI/API |
+| **P5 People Management** | Admissions (forms, workflow), students, guardians + links, faculty, staff, bulk import, ID cards, transfers, promotion v1; **mobile app shell + auth + institute switching** | Full student lifecycle up to enrollment | Admission → enrollment E2E; guardian multi-child works; mobile login/switch passes security tests |
+| **P6 Operational ERP** | Student attendance (web + mobile + offline), staff attendance, leave, communication (announcements, push, SMS, email), document management, LMS v1 (content + progress) | Daily operations usable on mobile | Offline attendance sync tests; notification quotas enforced; attendance thresholds alerting |
+| **P7 Finance & Examinations** | Fee heads/structures, installments, concessions, invoices, payment gateway adapter (first provider), offline receipts, refunds, reconciliation, expenses v1, exams, marks entry, moderation, results engine, report cards, certificates | **R1 pilot-ready** | Financial E2E with reconciliation; immutable documents verified; results computation cross-checked against hand-calculated fixtures for 3 grading schemes |
+| **P8 Extended ERP** | Inventory & assets, library, transport, hostel, helpdesk, events, procurement, placement, alumni, assignments/quizzes v2, advanced BI | Professional & Enterprise plan content | Each module passes the module DoD (below) |
+| **P10 Hardening & Commercial GA** | Load tests at target scale, external pen-test, DR drill, UAT with pilots, docs (admin guide, user guides, API docs), store submissions, SLOs and on-call | **GA** | All acceptance criteria in brief §20 demonstrated; zero critical/high open security findings |
+
+### 2.1 Pilot (R1) MVP scope
+Platform foundation + SaaS + academics + admissions + students/guardians + faculty + attendance + fees (one gateway) + basic exams/results + communication + documents + basic reports. Clients: web for all roles; mobile for student, guardian and faculty.
+
+## 3. Definition of Done (every module)
+1. Manifest complete (deps, permissions, features, settings, events, nav).
+2. Models tenant-scoped, RLS + composite FKs, data dictionary updated.
+3. Services carry the business logic. API layer is thin. OpenAPI documented.
+4. Permissions + entitlements on every endpoint; record policies implemented.
+5. Audit on all mutations; sensitive reads/exports audited.
+6. Unit + service + API + isolation + permission tests; coverage ≥ 85% on services.
+7. Web UI (and mobile UI where in scope) using design-system components; a11y checks pass.
+8. Seeds/defaults for each institute template; migration plan for existing tenants.
+9. Reports registered in the report catalog; dashboard widgets registered.
+10. Docs: module spec, admin guide section, ADRs if needed.
+
+## 4. Repository structure (monorepo, ADR-010)
+```
+yadunex/
+  backend/              Django project (modular monolith), pyproject, tests
+  apps/web/             Next.js tenant portal
+  apps/admin/           Next.js platform console (separate deploy)
+  apps/mobile/          React Native (Expo) app
+  packages/api-client/  Generated TS client from OpenAPI
+  packages/design-tokens/  Style Dictionary tokens → Tailwind + RN
+  packages/ui/          Web component library (+ Storybook)
+  packages/i18n/        Message catalogs
+  infra/                Docker, Helm charts, Terraform
+  docs/                 These documents + ADRs
+```
+
+## 5. Engineering cadence
+Two-week sprints; a demo per sprint on a staging environment with seeded multi-tenant data; trunk-based development with feature flags; ADR for every cross-module decision; weekly architecture review during P2–P3.
