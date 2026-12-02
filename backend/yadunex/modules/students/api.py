@@ -197,6 +197,9 @@ class StudentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, TenantVie
         s = StudentUpdate(data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         d = s.validated_data
+        if "date_of_birth" in d:
+            # Whoever may not see the date of birth may not overwrite it either.
+            self.require_target("students.sensitive_profile.view", scoping.student_target(student))
         p = student.person_profile
         before = {f: getattr(p, f) for f in ("first_name", "last_name", "email", "phone", "date_of_birth")}
         for f in before:
@@ -227,8 +230,16 @@ class StudentCommandView(TenantAPIView):
             self.require_target("students.student.delete", target)
             services.withdraw(student, reason=str(request.data.get("reason", "")))
         elif command == "enroll":
+            from yadunex.modules.academics.models import Section
+            from yadunex.modules.academics.scoping import section_of
+
             self.require_target("students.student.update", target)
-            services.enroll(student, section_id=request.data.get("section_id"), roll_no=request.data.get("roll_no"))
+            section_id = serializers.UUIDField().run_validation(request.data.get("section_id"))
+            dest = Section.objects.select_related("program_level__program__org_unit").filter(id=section_id).first()
+            if dest is None:
+                raise serializers.ValidationError({"section_id": ["Not found."]})
+            self.require_target("students.student.update", section_of(dest))  # must also cover the destination
+            services.enroll(student, section_id=dest.id, roll_no=request.data.get("roll_no"))
         else:  # invite-login
             self.require_target("students.student.assign", target)
             _, raw = services.invite_login(

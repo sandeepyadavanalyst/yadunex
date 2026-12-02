@@ -1,6 +1,6 @@
 "use client";
 
-import type { AcademicYear, AdmissionCycle, ApplicationRow, Page, Program, Section } from "@yadunex/api-client";
+import { ApiError, type AcademicYear, type AdmissionCycle, type ApplicationRow, type GuardianMatch, type Page, type Program, type Section } from "@yadunex/api-client";
 import { Badge, Banner, Button, DataTable, Dialog, Field, Input, PageHeader, Select, formatDate } from "@yadunex/ui";
 import Link from "next/link";
 import { Fragment, useState } from "react";
@@ -81,14 +81,22 @@ function ApplicationPanel({ app, onClose, onChanged }: { app: ApplicationRow; on
   // One action at a time: a second click while one is in flight could land out of order and
   // leave the panel showing a stale status.
   const [busy, setBusy] = useState(false);
+  // Guardians on the application whose email matches an existing guardian. Linking gives that
+  // guardian access to this child, so staff confirm each match explicitly.
+  const [matches, setMatches] = useState<GuardianMatch[] | null>(null);
   const act = async (action: string, body: object = {}) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
       await onChanged(await api.post<ApplicationRow>(`/admissions/applications/${app.id}:${action}`, body));
+      setMatches(null);
     } catch (e) {
-      setError(errorText(e));
+      if (e instanceof ApiError && e.code === "GUARDIAN_MATCH_UNCONFIRMED") {
+        setMatches((e.problem.meta?.matches as GuardianMatch[] | undefined) ?? []);
+      } else {
+        setError(errorText(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -123,7 +131,30 @@ function ApplicationPanel({ app, onClose, onChanged }: { app: ApplicationRow; on
               </div>
             ) : null}
             {["offered", "accepted"].includes(app.status) && can("admissions.application.approve") ? (
-              <Button disabled={busy} onClick={() => void act("enroll", { invite_guardians: true })}>Enroll student &amp; invite guardians</Button>
+              matches ? (
+                <div className="flex flex-col gap-2">
+                  <Banner tone="warning">
+                    {matches.length === 1 ? "A guardian's" : "Some guardians'"} email matches an existing guardian. Linking gives
+                    them access to this student. Check that it is the same person; otherwise correct the application first.
+                  </Banner>
+                  <ul className="list-disc pl-5">
+                    {matches.map((m) => (
+                      <li key={m.guardian_id}>
+                        <span className="font-medium">{m.email}</span>: entered as “{m.applicant_entered_name || "—"}”, existing guardian “{m.existing_name}”
+                        {m.linked_students ? ` (linked to ${m.linked_students} student${m.linked_students === 1 ? "" : "s"})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex gap-2">
+                    <Button disabled={busy} onClick={() => void act("enroll", { invite_guardians: true, confirm_guardian_ids: matches.map((m) => m.guardian_id) })}>
+                      Same person: link and enroll
+                    </Button>
+                    <Button variant="secondary" disabled={busy} onClick={() => setMatches(null)}>Cancel</Button>
+                  </div>
+                </div>
+              ) : (
+                <Button disabled={busy} onClick={() => void act("enroll", { invite_guardians: true })}>Enroll student &amp; invite guardians</Button>
+              )
             ) : null}
             {["submitted", "under_review", "offered"].includes(app.status) && can("admissions.application.approve") ? (
               <div className="flex items-end gap-2">

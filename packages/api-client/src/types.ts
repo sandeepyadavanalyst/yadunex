@@ -405,6 +405,15 @@ export interface StudentDetail extends StudentRow {
 
 export interface Transfer { id: string; student_id: string; student_name: string; from_section: string; to_section_id: string; to_section_name: string; status: string; reason: string; decision_note: string; created_at: string; decided_at: string | null }
 
+/** Returned in `meta.matches` of a GUARDIAN_MATCH_UNCONFIRMED (409) from :enroll. */
+export interface GuardianMatch {
+  guardian_id: string;
+  email: string;
+  existing_name: string;
+  applicant_entered_name: string;
+  linked_students: number;
+}
+
 export interface AdmissionCycle {
   id: string;
   name: string;

@@ -429,3 +429,112 @@ def test_numbering_patterns_are_configurable(world):
         "/api/v1/config/settings/numbering.admission_no", {"value": {"pattern": "NO-SEQ"}, "reason": "x"}, format="json"
     )
     assert bad.status_code == 422
+
+
+# --- review fixes ----------------------------------------------------------------------------------------
+def _offered_application(world, p, guardian_email, guardian_name="Someone Else"):
+    from yadunex.modules.admissions import services as admissions
+
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        first, last = guardian_name.split(" ", 1)
+        app = admissions.submit(
+            p["cycle"],
+            program_level_id=p["section"].program_level_id,
+            first_name="Neha",
+            guardians=[{"first_name": first, "last_name": last, "email": guardian_email}],
+            source="public",
+        )
+        admissions.transition(app, "review", decided_by=world.a_admin.id)
+        admissions.transition(app, "offer", decided_by=world.a_admin.id, section_id=p["section"].id)
+        return app
+
+
+def test_enrollment_never_silently_links_an_existing_guardian(world, django_capture_on_commit_callbacks):
+    """The applicant types the guardian email; a match would hand that guardian access to the child."""
+    p = people_setup(world.a, world.a_admin)
+    app = _offered_application(world, p, "MEERA@alpha.test")  # Aarav's mother's email, someone else's name
+    admin = admin_a(world)
+    url = f"/api/v1/admissions/applications/{app.id}:enroll"
+    r = admin.post(url, {}, format="json")
+    assert r.status_code == 409 and r.data["code"] == "GUARDIAN_MATCH_UNCONFIRMED"
+    [match] = r.data["meta"]["matches"]
+    assert match["guardian_id"] == str(p["guardian"].id)
+    assert match["existing_name"] == "Meera Mehta" and match["applicant_entered_name"] == "Someone Else"
+    with tenant_context(world.a.id):
+        from yadunex.modules.admissions.models import Application
+        from yadunex.modules.students.models import GuardianLink
+
+        assert Application.objects.get(id=app.id).status == "offered"  # nothing happened
+        assert GuardianLink.objects.filter(guardian=p["guardian"]).count() == 1
+    # Confirming an unrelated id does not count.
+    assert admin.post(url, {"confirm_guardian_ids": [str(p["student"].id)]}, format="json").status_code == 409
+    with django_capture_on_commit_callbacks(execute=True):
+        ok = admin.post(url, {"confirm_guardian_ids": [match["guardian_id"]]}, format="json")
+    assert ok.status_code == 200, ok.data
+    with tenant_context(world.a.id):
+        assert GuardianLink.objects.filter(guardian=p["guardian"]).count() == 2
+
+
+def _clerk(world, scopes):
+    """A clerk who may view/update students only within the given (scope_type, scope_id) assignments."""
+    from yadunex.platform_core.rbac import services as rbac
+
+    user, membership = invite(world.a, world.a_admin, "clerk@alpha.test")
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        role = rbac.create_role(
+            code="student_clerk",
+            name="Student clerk",
+            permissions=[{"code": c, "effect": "allow"} for c in ("students.student.view", "students.student.update")],
+        )
+        for scope_type, scope_id in scopes:
+            rbac.assign_role(membership=membership, role=role, scope_type=scope_type, scope_id=scope_id, actor=None)
+    return client_for(user, institute_id=world.a.id)
+
+
+def test_enroll_command_requires_scope_on_the_destination_section(world):
+    from yadunex.modules.academics import services as academics
+    from yadunex.modules.students import services as students
+
+    p = people_setup(world.a, world.a_admin)
+    section = p["section"]
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        unplaced = students.create_student(first_name="Unplaced", campus_id=section.campus_id)
+        elsewhere = academics.create_section(
+            campus_id=world.a2,
+            academic_year_id=section.academic_year_id,
+            program_level_id=section.program_level_id,
+            name="A2 section",
+        )
+    clerk = _clerk(world, [("campus", section.campus_id)])
+    url = f"/api/v1/students/students/{unplaced.id}:enroll"
+    # Moving the student into another campus needs rights there too.
+    assert clerk.post(url, {"section_id": str(elsewhere.id)}, format="json").status_code == 403
+    ok = clerk.post(url, {"section_id": str(section.id)}, format="json")
+    assert ok.status_code == 200, ok.data
+    assert ok.data["current"]["section_id"] == str(section.id)
+
+
+def test_date_of_birth_cannot_be_overwritten_without_seeing_it(world):
+    p = people_setup(world.a, world.a_admin)
+    clerk = _clerk(world, [("section", p["section"].id)])
+    url = f"/api/v1/students/students/{p['student'].id}"
+    assert clerk.get(url).data["profile"].get("date_of_birth") is None
+    assert clerk.patch(url, {"date_of_birth": "2015-01-01"}, format="json").status_code == 403
+    assert clerk.patch(url, {"first_name": "Aaru"}, format="json").status_code == 200
+    assert admin_a(world).patch(url, {"date_of_birth": "2015-01-01"}, format="json").status_code == 200
+
+
+def test_section_capacity_is_enforced(world):
+    from yadunex.modules.academics.models import Section
+    from yadunex.modules.students import services as students
+    from yadunex.platform_core.common.errors import ValidationFailed
+
+    p = people_setup(world.a, world.a_admin)
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        section = Section.objects.get(id=p["other_section"].id)
+        section.capacity = 1
+        section.save(update_fields=["capacity"])
+        students.create_student(first_name="First", campus_id=section.campus_id, section_id=section.id)
+        with pytest.raises(ValidationFailed) as exc:
+            students.create_student(first_name="Second", campus_id=section.campus_id, section_id=section.id)
+        assert exc.value.errors[0]["code"] == "capacity"

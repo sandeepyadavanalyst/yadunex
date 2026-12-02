@@ -14,7 +14,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from yadunex.platform_core.audit import services as audit
-from yadunex.platform_core.common.errors import NotFoundError, StateTransitionInvalid, ValidationFailed
+from yadunex.platform_core.common.errors import (
+    GuardianMatchUnconfirmed,
+    NotFoundError,
+    StateTransitionInvalid,
+    ValidationFailed,
+)
 
 from .models import AdmissionCycle, Application
 
@@ -213,8 +218,15 @@ def transition(app: Application, action: str, *, decided_by, note: str = "", sec
 
 
 @transaction.atomic
-def enroll(app: Application, *, decided_by, invite_guardians: bool = True) -> tuple[Application, list]:
-    """Create the student from the application and enroll them in the offered section."""
+def enroll(
+    app: Application, *, decided_by, invite_guardians: bool = True, confirm_guardian_ids=()
+) -> tuple[Application, list]:
+    """Create the student from the application and enroll them in the offered section.
+
+    Guardians are matched to existing guardians by email so siblings share one record. The email on
+    an application is typed by the applicant, though, and linking grants the existing guardian access
+    to the new child, so every such match must be confirmed by staff (`confirm_guardian_ids`).
+    """
     from yadunex.modules.students import services as students
 
     app = Application.objects.select_for_update().get(pk=app.pk)
@@ -233,6 +245,26 @@ def enroll(app: Application, *, decided_by, invite_guardians: bool = True) -> tu
         for g in app.guardians
         if g.get("first_name")
     ]
+    confirmed = {str(x) for x in confirm_guardian_ids or ()}
+    unconfirmed = []
+    for g in guardians:
+        existing = students.find_guardian(g["email"])
+        if existing is not None and str(existing.id) not in confirmed:
+            unconfirmed.append(
+                {
+                    "guardian_id": str(existing.id),
+                    "email": existing.person_profile.email,
+                    "existing_name": existing.person_profile.display_name,
+                    "applicant_entered_name": f"{g['first_name']} {g['last_name']}".strip(),
+                    "linked_students": existing.links.count(),
+                }
+            )
+    if unconfirmed:
+        raise GuardianMatchUnconfirmed(
+            "A guardian on this application has the same email as an existing guardian. Linking gives that "
+            "guardian access to this student. Confirm the match, or correct the application.",
+            meta={"matches": unconfirmed},
+        )
     student = students.create_student(
         first_name=app.first_name,
         last_name=app.last_name,

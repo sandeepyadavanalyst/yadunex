@@ -187,6 +187,12 @@ class ApplicationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, Tenan
         return Response(ApplicationSerializer(app).data, status=201)
 
 
+def _id_list(value) -> list[str]:
+    if value in (None, ""):
+        return []
+    return [str(v) for v in serializers.ListField(child=serializers.UUIDField()).run_validation(value)]
+
+
 class ApplicationActionView(TenantAPIView):
     module_code = "admissions"
     permission_map = {"post": "admissions.application.update"}
@@ -207,7 +213,10 @@ class ApplicationActionView(TenantAPIView):
         if action == "enroll":
             self.require_target("students.student.create", ScopeTarget.of_campus(app.campus_id))
             app, invitations = services.enroll(
-                app, decided_by=self.ctx.user_id, invite_guardians=bool(request.data.get("invite_guardians", True))
+                app,
+                decided_by=self.ctx.user_id,
+                invite_guardians=bool(request.data.get("invite_guardians", True)),
+                confirm_guardian_ids=_id_list(request.data.get("confirm_guardian_ids")),
             )
             from yadunex.platform_core.tenancy.services import send_invite
 

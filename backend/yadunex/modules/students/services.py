@@ -94,7 +94,7 @@ def create_student(
     return student
 
 
-def _find_guardian(email: str) -> Guardian | None:
+def find_guardian(email: str) -> Guardian | None:
     if not email:
         return None
     return Guardian.objects.filter(person_profile__email__iexact=email.strip()).first()
@@ -119,7 +119,7 @@ def add_guardian(
     """Link a guardian; an existing guardian with the same email is REUSED, so siblings share one guardian."""
     from yadunex.platform_core.tenancy.models import PersonProfile
 
-    guardian = _find_guardian(email)
+    guardian = find_guardian(email)
     if guardian is None:
         profile = PersonProfile.objects.create(
             first_name=first_name, last_name=last_name, email=(email or "").strip().lower(), phone=phone or ""
@@ -200,7 +200,10 @@ def enroll(
 ) -> Enrollment:
     from yadunex.modules.academics.models import Section
 
-    section = Section.objects.select_related("academic_year").filter(id=section_id).first()
+    # Row lock: concurrent enrollments into the same section serialise, so capacity can't be overrun.
+    section = (
+        Section.objects.select_for_update(of=("self",)).select_related("academic_year").filter(id=section_id).first()
+    )
     if section is None:
         raise _err("section_id", "Section not found", "not_found")
     if section.academic_year.status == "closed":
