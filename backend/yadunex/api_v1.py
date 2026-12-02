@@ -4,6 +4,9 @@ from django.db import transaction
 from django.urls import path, re_path
 from rest_framework.routers import SimpleRouter
 
+from yadunex.modules.academics import api as academics_api
+from yadunex.modules.department import api as department_api
+from yadunex.modules.timetable import api as timetable_api
 from yadunex.platform_core.audit.api import AuditLogViewSet
 from yadunex.platform_core.billing import api as billing_api
 from yadunex.platform_core.configuration import api as config_api
@@ -19,6 +22,17 @@ router.register("iam/roles", rbac_api.RoleViewSet, basename="role")
 router.register("iam/assignments", rbac_api.AssignmentViewSet, basename="assignment")
 router.register("iam/overrides", rbac_api.OverrideViewSet, basename="override")
 router.register("audit/logs", AuditLogViewSet, basename="audit-log")
+router.register("academics/departments", department_api.OrgUnitViewSet, basename="org-unit")
+router.register("academics/years", academics_api.AcademicYearViewSet, basename="academic-year")
+router.register("academics/programs", academics_api.ProgramViewSet, basename="program")
+router.register("academics/subjects", academics_api.SubjectViewSet, basename="subject")
+router.register("academics/rooms", academics_api.RoomViewSet, basename="room")
+router.register("academics/sections", academics_api.SectionViewSet, basename="section")
+router.register("academics/offerings", academics_api.OfferingViewSet, basename="offering")
+router.register("academics/teaching", academics_api.TeachingViewSet, basename="teaching")
+router.register("academics/calendar", academics_api.CalendarViewSet, basename="calendar-event")
+router.register("timetable/bell-schedules", timetable_api.PeriodTemplateViewSet, basename="period-template")
+router.register("timetable/versions", timetable_api.VersionViewSet, basename="timetable-version")
 
 # Auth endpoints manage their own transactions so failure bookkeeping (lockout counters, token-reuse
 # revocation) is committed even when the request returns an error.
@@ -54,5 +68,21 @@ urlpatterns = [
     path("billing/invoices", billing_api.InvoiceListView.as_view()),
     path("billing/invoices/<uuid:pk>", billing_api.InvoiceDetailView.as_view()),
     path("billing/plan-change-requests", billing_api.PlanChangeRequestView.as_view()),
+    path("academics/departments/<uuid:pk>:archive", department_api.OrgUnitArchiveView.as_view()),
+    re_path(
+        r"^academics/years/(?P<pk>[0-9a-f-]{36}):(?P<command>make-current|add-term)$",
+        academics_api.YearCommandView.as_view(),
+    ),
+    path("academics/sections/<uuid:pk>/offerings", academics_api.SectionOfferingsView.as_view()),
+    path("academics/teaching/<uuid:pk>:end", academics_api.TeachingEndView.as_view()),
+    path("academics/me/teaching", academics_api.MyTeachingView.as_view()),
+    path("academics/templates", academics_api.TemplateListView.as_view()),
+    path("academics/templates:apply", academics_api.TemplateApplyView.as_view()),
+    re_path(
+        r"^timetable/versions/(?P<pk>[0-9a-f-]{36}):(?P<command>publish|copy)$",
+        timetable_api.VersionCommandView.as_view(),
+    ),
+    path("timetable/versions/<uuid:pk>/slots", timetable_api.VersionSlotsView.as_view()),
+    path("timetable/me", timetable_api.MyTimetableView.as_view()),
     *router.urls,
 ]

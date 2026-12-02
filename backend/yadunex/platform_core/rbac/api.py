@@ -101,7 +101,9 @@ class AssignmentSerializer(serializers.ModelSerializer):
 class AssignmentWriteSerializer(serializers.Serializer):
     membership_id = serializers.UUIDField()
     role_id = serializers.UUIDField()
-    scope_type = serializers.ChoiceField(choices=["institute", "campus"])
+    scope_type = serializers.ChoiceField(
+        choices=["institute", "campus", "org_unit", "program", "section", "subject_offering"]
+    )
     scope_id = serializers.UUIDField(required=False, allow_null=True)
 
 
@@ -163,7 +165,9 @@ class OverrideWriteSerializer(serializers.Serializer):
     membership_id = serializers.UUIDField()
     permission_code = serializers.CharField(max_length=160)
     effect = serializers.ChoiceField(choices=["allow", "deny"])
-    scope_type = serializers.ChoiceField(choices=["institute", "campus"], default="institute")
+    scope_type = serializers.ChoiceField(
+        choices=["institute", "campus", "org_unit", "program", "section", "subject_offering"], default="institute"
+    )
     scope_id = serializers.UUIDField(required=False, allow_null=True)
     reason = serializers.CharField()
     expires_at = serializers.DateTimeField(required=False, allow_null=True)

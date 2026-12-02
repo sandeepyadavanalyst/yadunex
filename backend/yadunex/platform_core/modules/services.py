@@ -101,6 +101,9 @@ def enable(code: str, *, with_dependencies: bool = False) -> list[str]:
         if not is_entitled(c):
             raise ModuleNotEntitled(f"Module '{c}' is not in your subscription")
         _set_status(c, TenantModule.Status.ENABLED)
+        from yadunex.platform_core.rbac.services import grant_module_defaults
+
+        grant_module_defaults(c)
         audit.record("module.enable", "modules.tenant_module", c)
     return order
 
