@@ -198,10 +198,11 @@ def save_slots(version: TimetableVersion, slots: list[dict], *, replace_section_
             existing = (
                 TimetableSlot.objects.filter(version=version, day_of_week=day, period=period, **{f"{kind}_id": key})
                 .exclude(section_id=section.id)
+                .select_related("section")
                 .first()
             )
             if existing is not None:
-                bad(f"{kind.capitalize()} already booked in {DAYS[day]} {period.name}")
+                bad(f"{kind.capitalize()} already booked in {DAYS[day]} {period.name} ({existing.section.name})")
         if teacher_id and (msg := _external_teacher_clash(version, teacher_id, day, period)):
             bad(f"Teacher {msg}")
         staged.append(

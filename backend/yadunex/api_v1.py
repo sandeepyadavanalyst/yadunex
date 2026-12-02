@@ -76,6 +76,7 @@ urlpatterns = [
     path("academics/sections/<uuid:pk>/offerings", academics_api.SectionOfferingsView.as_view()),
     path("academics/teaching/<uuid:pk>:end", academics_api.TeachingEndView.as_view()),
     path("academics/me/teaching", academics_api.MyTeachingView.as_view()),
+    path("academics/teachers", academics_api.TeacherDirectoryView.as_view()),
     path("academics/templates", academics_api.TemplateListView.as_view()),
     path("academics/templates:apply", academics_api.TemplateApplyView.as_view()),
     re_path(

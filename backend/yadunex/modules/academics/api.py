@@ -549,3 +549,38 @@ class TemplateApplyView(TenantAPIView):
         code = serializers.ChoiceField(list(templates.TEMPLATES)).run_validation(request.data.get("template"))
         create_sections = bool(request.data.get("create_sections", True))
         return Response(templates.apply_template(code, create_sections=create_sections), status=201)
+
+
+class TeacherDirectoryView(TenantAPIView):
+    """Minimal directory (name + id) of active faculty/staff for teacher pickers. Exposes nothing beyond what
+    someone who assigns teachers or class teachers needs; full member records stay behind iam.member.view."""
+
+    module_code = "academics"
+    permission_map = {"get": "academics.teaching.assign"}
+
+    def get(self, request):
+        from yadunex.platform_core.common.errors import PermissionDeniedError
+        from yadunex.platform_core.tenancy.models import Membership
+
+        if not (
+            self.authz.allows_anywhere("academics.teaching.assign")
+            or self.authz.allows_anywhere("academics.section.update")
+        ):
+            raise PermissionDeniedError()
+        rows = (
+            Membership.objects.filter(status="active", member_type__in=["faculty", "staff"])
+            .select_related("profile")
+            .order_by("profile__first_name")
+        )
+        return Response(
+            {
+                "data": [
+                    {
+                        "membership_id": str(m.id),
+                        "member_type": m.member_type,
+                        "display_name": m.profile.display_name if hasattr(m, "profile") else "",
+                    }
+                    for m in rows
+                ]
+            }
+        )

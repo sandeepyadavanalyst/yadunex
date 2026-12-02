@@ -144,6 +144,7 @@ NON_ID_ENDPOINTS = {
     "academics/me/teaching": "own teaching only (tests/test_academics.py::test_teacher_scopes_are_derived)",
     "timetable/me": "own lessons only (tests/test_academics.py::test_teacher_sees_only_own_lessons)",
     "academics/templates": "static catalog (no tenant data)",
+    "academics/teachers": "test_teacher_directory_is_tenant_scoped",
     "academics/templates:apply": "tests/test_academics.py::test_templates_configure_three_reference_institutes",
 }
 COVERAGE = (
@@ -331,3 +332,24 @@ def test_plan_change_requests_are_tenant_scoped(world):
     a.post("/api/v1/billing/plan-change-requests", {"plan_code": "enterprise"}, format="json")
     b = client_for(world.b_admin, institute_id=world.b.id)
     assert b.get("/api/v1/billing/plan-change-requests").data["data"] == []
+
+
+def test_teacher_directory_is_tenant_scoped(world):
+    from tests.conftest import academic_setup
+
+    academic_setup(world.b, world.b_admin)
+    academic_setup(world.a, world.a_admin)
+    names = {
+        t["display_name"]
+        for t in client_for(world.a_admin, institute_id=world.a.id).get("/api/v1/academics/teachers").data["data"]
+    }
+    assert "teacher" in names and len(names) >= 1
+    b_ids = {
+        t["membership_id"]
+        for t in client_for(world.b_admin, institute_id=world.b.id).get("/api/v1/academics/teachers").data["data"]
+    }
+    a_ids = {
+        t["membership_id"]
+        for t in client_for(world.a_admin, institute_id=world.a.id).get("/api/v1/academics/teachers").data["data"]
+    }
+    assert not (a_ids & b_ids)

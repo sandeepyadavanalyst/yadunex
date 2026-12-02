@@ -259,3 +259,111 @@ export interface RevenueMetrics {
   expiring_30d: number;
   outstanding: Record<string, string>;
 }
+
+// --- Academics & timetable (Phase 4) -----------------------------------------------------------
+export interface OrgUnit {
+  id: string;
+  code: string;
+  name: string;
+  unit_type: string;
+  parent_id: string | null;
+  campus_id: string | null;
+  head_membership_id: string | null;
+  status: string;
+  path: string;
+}
+
+export interface Term { id: string; name: string; sequence: number; start_date: string; end_date: string }
+
+export interface AcademicYear {
+  id: string;
+  label: string;
+  campus_id: string | null;
+  start_date: string;
+  end_date: string;
+  status: "planned" | "current" | "closed";
+  terms: Term[];
+}
+
+export interface Program {
+  id: string;
+  code: string;
+  name: string;
+  org_unit_id: string;
+  program_type: string;
+  structure: string;
+  duration_levels: number;
+  total_credits: string | null;
+  status: string;
+  levels: { id: string; sequence: number; name: string }[];
+}
+
+export interface SubjectRef { id: string; code: string; name: string; subject_type: string; credits: string | null; org_unit_id: string | null; status: string }
+
+export interface Room { id: string; campus_id: string; code: string; name: string; capacity: number; room_type: string; status: string }
+
+export interface Section {
+  id: string;
+  name: string;
+  campus_id: string;
+  academic_year_id: string;
+  academic_year: string;
+  program_id: string;
+  program_level_id: string;
+  program_level: string;
+  capacity: number;
+  class_teacher_id: string | null;
+  default_room_id: string | null;
+  status: string;
+}
+
+export interface Offering {
+  id: string;
+  section_id: string;
+  section: string;
+  subject: SubjectRef;
+  term_id: string | null;
+  weekly_periods: number;
+  campus_id: string;
+  teachers: { assignment_id: string; membership_id: string; role: string }[];
+}
+
+export interface Teacher { membership_id: string; member_type: string; display_name: string }
+
+export interface CalendarEvent { id: string; academic_year_id: string; campus_id: string | null; title: string; event_type: string; start_date: string; end_date: string; description: string }
+
+export interface Period { id: string; sequence: number; name: string; start_time: string; end_time: string; is_break: boolean }
+
+export interface BellSchedule { id: string; campus_id: string; name: string; working_days: number[]; periods: Period[] }
+
+export interface TimetableVersion {
+  id: string;
+  name: string;
+  campus_id: string;
+  academic_year_id: string;
+  academic_year: string;
+  term_id: string | null;
+  status: "draft" | "published" | "superseded";
+  published_at: string | null;
+  period_template: BellSchedule;
+}
+
+export interface Lesson {
+  id: string;
+  day_of_week: number;
+  period_id: string;
+  period: string;
+  start_time: string;
+  end_time: string;
+  section_id: string;
+  section: string;
+  offering_id: string;
+  subject: string;
+  subject_code: string;
+  teacher_id: string | null;
+  room_id: string | null;
+  room: string | null;
+  version?: string;
+}
+
+export interface TemplateInfo { code: string; label: string; programs: string[]; subjects: number }

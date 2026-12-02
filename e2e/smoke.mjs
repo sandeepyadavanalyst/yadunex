@@ -175,6 +175,53 @@ try {
   await web.getByRole("row", { name: /Learning Management System/ }).getByRole("button", { name: "Enable" }).waitFor();
   step("the upgrade took effect in the portal at once");
 
+  // ---------------- Academic foundation (Phase 4) ----------------
+  await web.goto(`${WEB}/academics`);
+  await web.getByRole("heading", { name: "K-12 school" }).waitFor();
+  await web.screenshot({ path: `${OUT}/09-portal-templates.png` });
+  await web.getByRole("button", { name: "Use this template" }).first().click();
+  await web.getByText(/Created 3 programs/).waitFor();
+  await web.getByRole("link", { name: "Grade 1 A" }).waitFor();
+  step("K-12 template built departments, programs, subjects, the current year and sections");
+
+  for (const section of ["Grade 1 A", "Grade 2 A"]) {
+    await web.goto(`${WEB}/academics`);
+    await web.getByRole("link", { name: section }).click();
+    await web.getByLabel("Assign teacher to English").selectOption({ label: "Priya" });
+    await web.getByText(/Teacher assigned/).waitFor();
+  }
+  await web.screenshot({ path: `${OUT}/10-portal-section.png` });
+  step("teacher assigned to English in two sections");
+
+  await web.goto(`${WEB}/timetable`);
+  await web.getByRole("button", { name: "New timetable" }).click();
+  const tt = web.getByRole("dialog");
+  await tt.getByLabel("Name").fill("Main timetable");
+  await tt.getByLabel("Campus").selectOption({ label: "Main Campus" });
+  await tt.getByLabel("Bell schedule").selectOption({ label: "School day" });
+  await tt.getByRole("button", { name: "Create draft" }).click();
+  await web.getByLabel("Section").selectOption({ label: "Grade 1 A" });
+  await web.getByLabel("Mon P1").selectOption({ label: "English" });
+  await web.getByLabel("Tue P1").selectOption({ label: "Mathematics" });
+  await web.getByRole("button", { name: "Save section" }).click();
+  await web.getByText("Saved 2 lessons.").waitFor();
+  await web.getByLabel("Section").selectOption({ label: "Grade 2 A" });
+  await web.getByLabel("Mon P1").selectOption({ label: "English" }); // same teacher, same period → clash
+  await web.getByRole("button", { name: "Save section" }).click();
+  await web.getByText(/Teacher already booked in Mon P1 \(Grade 1 A\)/).waitFor();
+  await web.screenshot({ path: `${OUT}/11-portal-timetable-clash.png` });
+  step("timetable clash is reported per cell and nothing is saved");
+  await web.getByLabel("Mon P1").selectOption({ label: "English" });
+  await web.getByLabel("Mon P1").selectOption("");
+  await web.getByLabel("Wed P2").selectOption({ label: "English" });
+  await web.getByRole("button", { name: "Save section" }).click();
+  await web.getByText("Saved 1 lessons.").waitFor();
+  await web.getByRole("button", { name: "Publish" }).click();
+  await web.getByText(/Published/).waitFor();
+  await web.getByText("My week").waitFor(); // the admin also teaches, so their week appears
+  await web.screenshot({ path: `${OUT}/12-portal-timetable-published.png`, fullPage: true });
+  step("timetable published; the teacher's own week is shown");
+
   // ---------------- Security checks from the browser ----------------
   const status = (path, init) => web.evaluate(async ([p, i]) => (await fetch(p, i)).status, [path, init]);
   expect((await status("/bff/platform/dashboard")) === 404, "portal BFF must not proxy the platform API");
