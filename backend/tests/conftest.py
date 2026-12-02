@@ -100,6 +100,7 @@ def onboard(platform_admin, slug, admin_email, campuses, capture):
                 "institute_type": "school",
                 "campuses": [{"code": c, "name": f"{c} Campus"} for c in campuses],
                 "admin": {"email": admin_email, "first_name": "Admin"},
+                "plan_code": "professional",
             },
             actor_user_id=platform_admin.id,
         )

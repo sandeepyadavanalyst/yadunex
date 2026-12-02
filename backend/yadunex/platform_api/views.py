@@ -33,6 +33,9 @@ class OnboardSerializer(serializers.Serializer):
     default_timezone = serializers.CharField(max_length=64, default="UTC")
     default_currency = serializers.RegexField(r"^[A-Z]{3}$", default="USD")
     onboarding_template = serializers.ChoiceField(choices=["k12", "college", "coaching", "training", ""], default="")
+    plan_code = serializers.SlugField(default="trial")
+    billing_period = serializers.ChoiceField(choices=["monthly", "quarterly", "annual"], default="monthly")
+    billing_currency = serializers.RegexField(r"^[A-Z]{3}$", default="USD")
     campuses = CampusInput(many=True, allow_empty=False)
     admin = AdminInput()
 
@@ -53,6 +56,7 @@ def institute_payload(inst: Institute) -> dict:
         "institute_type": inst.institute_type,
         "status": inst.status,
         "status_reason": inst.status_reason,
+        "status_hold": inst.status_hold,
         "default_timezone": inst.default_timezone,
         "default_currency": inst.default_currency,
         "created_at": inst.created_at,

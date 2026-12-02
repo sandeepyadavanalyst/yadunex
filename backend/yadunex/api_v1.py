@@ -5,6 +5,7 @@ from django.urls import path, re_path
 from rest_framework.routers import SimpleRouter
 
 from yadunex.platform_core.audit.api import AuditLogViewSet
+from yadunex.platform_core.billing import api as billing_api
 from yadunex.platform_core.configuration import api as config_api
 from yadunex.platform_core.identity import api as identity_api
 from yadunex.platform_core.modules import api as modules_api
@@ -48,5 +49,10 @@ urlpatterns = [
     path("modules", modules_api.ModuleListView.as_view()),
     path("modules/<slug:code>:enable", modules_api.ModuleEnableView.as_view()),
     path("modules/<slug:code>:disable", modules_api.ModuleDisableView.as_view()),
+    path("billing/subscription", billing_api.SubscriptionView.as_view()),
+    path("billing/plans", billing_api.AvailablePlansView.as_view()),
+    path("billing/invoices", billing_api.InvoiceListView.as_view()),
+    path("billing/invoices/<uuid:pk>", billing_api.InvoiceDetailView.as_view()),
+    path("billing/plan-change-requests", billing_api.PlanChangeRequestView.as_view()),
     *router.urls,
 ]

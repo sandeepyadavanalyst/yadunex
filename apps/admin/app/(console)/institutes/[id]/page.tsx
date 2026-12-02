@@ -6,11 +6,13 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { errorText, useLoad } from "@/lib/hooks";
+import { SubscriptionPanel } from "./SubscriptionPanel";
 
 type Transition = "activate" | "suspend" | "deactivate";
+// "Activate" only releases a manual hold; billing suspensions are resolved through the subscription.
 const ACTIONS: Record<string, Transition[]> = {
   active: ["suspend", "deactivate"],
-  trialing: ["activate", "suspend", "deactivate"],
+  trialing: ["suspend", "deactivate"],
   suspended: ["activate", "deactivate"],
   deactivated: ["activate"],
   pending: ["activate", "deactivate"],
@@ -47,7 +49,7 @@ export default function InstituteDetail() {
   return (
     <>
       <PageHeader title={data.display_name} subtitle={data.legal_name}
-        actions={(ACTIONS[data.status] ?? []).map((a) => (
+        actions={(ACTIONS[data.status] ?? []).filter((a) => a !== "activate" || data.status_hold || data.status === "pending").map((a) => (
           <Button key={a} variant={a === "activate" ? "primary" : a === "suspend" ? "secondary" : "danger"} onClick={() => setAction(a)}>
             {a[0]!.toUpperCase() + a.slice(1)}
           </Button>
@@ -64,6 +66,7 @@ export default function InstituteDetail() {
           <dt className="text-text-muted">Tenant ID</dt><dd className="font-mono text-xs">{data.id}</dd>
         </dl>
       </Card>
+      <SubscriptionPanel instituteId={id} onChange={() => void reload()} />
       <Dialog open={action !== null} title={`${action ? action[0]!.toUpperCase() + action.slice(1) : ""} ${data.display_name}?`}
         onClose={() => setAction(null)}
         footer={<><Button variant="secondary" onClick={() => setAction(null)}>Cancel</Button>

@@ -111,7 +111,7 @@ def onboard_institute(*, data: dict, actor_user_id) -> tuple[Institute, Membersh
         legal_name=data["legal_name"],
         display_name=data["display_name"],
         institute_type=data["institute_type"],
-        status=Institute.Status.ACTIVE,
+        status=Institute.Status.PENDING,
         default_locale=data.get("default_locale", "en"),
         default_timezone=data.get("default_timezone", "UTC"),
         default_currency=data.get("default_currency", "USD"),
@@ -119,9 +119,20 @@ def onboard_institute(*, data: dict, actor_user_id) -> tuple[Institute, Membersh
         approved_by_id=actor_user_id,
         approved_at=timezone.now(),
     )
+    from yadunex.platform_core.billing import services as billing
+
+    # Subscription first: it decides the institute's status and the limits the campuses must fit in.
+    billing.start_subscription(
+        institute.id,
+        plan_code=data.get("plan_code", "trial"),
+        billing_period=data.get("billing_period", "monthly"),
+        currency=data.get("billing_currency", "USD"),
+        actor_user_id=actor_user_id,
+    )
+    institute.refresh_from_db()
     with tenant_context(institute.id, user_id=actor_user_id):
         for i, c in enumerate(data["campuses"]):
-            Campus.objects.create(code=c["code"], name=c["name"], address=c.get("address", {}), is_head_campus=(i == 0))
+            create_campus(code=c["code"], name=c["name"], address=c.get("address", {}), is_head_campus=(i == 0))
         roles = rbac.provision_tenant_roles()
         admin = data["admin"]
         membership, raw_token = create_invitation(
@@ -155,19 +166,38 @@ def onboard_institute(*, data: dict, actor_user_id) -> tuple[Institute, Membersh
 def change_institute_status(institute: Institute, new_status: str, *, reason: str, actor_user_id) -> Institute:
     allowed = {
         Institute.Status.ACTIVE: {Institute.Status.SUSPENDED, Institute.Status.DEACTIVATED},
-        Institute.Status.TRIALING: {Institute.Status.ACTIVE, Institute.Status.SUSPENDED, Institute.Status.DEACTIVATED},
+        Institute.Status.TRIALING: {Institute.Status.SUSPENDED, Institute.Status.DEACTIVATED},
         Institute.Status.SUSPENDED: {Institute.Status.ACTIVE, Institute.Status.DEACTIVATED},
         Institute.Status.DEACTIVATED: {Institute.Status.ACTIVE},
         Institute.Status.PENDING: {Institute.Status.ACTIVE, Institute.Status.DEACTIVATED},
     }
     if new_status not in allowed.get(institute.status, set()):
         raise StateTransitionInvalid(f"Cannot change status from {institute.status} to {new_status}")
+    if (
+        new_status == Institute.Status.ACTIVE
+        and institute.status != Institute.Status.PENDING
+        and not institute.status_hold
+    ):
+        raise StateTransitionInvalid(
+            "This status comes from the subscription. Record the payment or reactivate the subscription instead."
+        )
     if not (reason or "").strip():
         raise ValidationFailed(errors=[{"field": "reason", "code": "required", "message": "A reason is required"}])
     old = institute.status
     institute.status = new_status
     institute.status_reason = reason
-    institute.save(update_fields=["status", "status_reason", "updated_at"])
+    # A manual suspend/deactivate is a hold that subscription changes must not undo (docs/06 §5).
+    institute.status_hold = "" if new_status == Institute.Status.ACTIVE else new_status
+    institute.save(update_fields=["status", "status_reason", "status_hold", "updated_at"])
+    if new_status == Institute.Status.ACTIVE:
+        # Releasing the hold hands control back to the subscription.
+        from yadunex.platform_core.billing import services as billing
+        from yadunex.platform_core.billing.entitlements import live_subscription
+
+        sub = live_subscription(institute.id)
+        if sub is not None:
+            billing.sync_institute_status(sub)
+            institute.refresh_from_db()
     if new_status == Institute.Status.DEACTIVATED:
         from yadunex.platform_core.identity.models import AuthSession
 
@@ -198,6 +228,14 @@ def create_invitation(
         raise ValidationFailed(
             errors=[{"field": "email", "code": "unique", "message": "This person is already a member or invited"}]
         )
+    from yadunex.platform_core.billing import entitlements
+
+    entitlements.enforce_limit("limit:max_users")
+    if member_type == Membership.MemberType.STUDENT:
+        entitlements.enforce_limit("limit:max_students")
+    if member_type == Membership.MemberType.FACULTY:
+        entitlements.enforce_limit("limit:max_faculty")
+    entitlements.consume("metered:email_messages")  # the invitation email
     ctx = require_current()
     raw = f"{ctx.tenant_id.hex}.{secrets.token_urlsafe(32)}"
     membership = Membership.objects.create(
@@ -348,6 +386,9 @@ def set_membership_status(membership: Membership, status: str, *, reason: str) -
 # --- campuses ------------------------------------------------------------------------------------
 @transaction.atomic
 def create_campus(**fields) -> Campus:
+    from yadunex.platform_core.billing import entitlements
+
+    entitlements.enforce_limit("limit:max_campuses")
     if Campus.objects.filter(code=fields["code"]).exists():
         raise ValidationFailed(errors=[{"field": "code", "code": "unique", "message": "Campus code already exists"}])
     campus = Campus.objects.create(**fields)

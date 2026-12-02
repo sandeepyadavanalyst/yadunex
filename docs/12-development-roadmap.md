@@ -46,6 +46,14 @@ The web portal and the mobile apps are **built alongside each backend phase**, n
 ### 2.1 Pilot (R1) MVP scope
 Platform foundation + SaaS + academics + admissions + students/guardians + faculty + attendance + fees (one gateway) + basic exams/results + communication + documents + basic reports. Clients: web for all roles; mobile for student, guardian and faculty.
 
+## 2.2 Status (updated 2026-12-02)
+
+| Phase | Status | Notes |
+|---|---|---|
+| P1 Discovery & Architecture | Done | This document set |
+| P2 Platform Foundation | Done (slice 1) | Tenancy + RLS, identity/MFA, RBAC, config, audit, module framework, platform API, web portal and console shells. Open items: self-registration approval, support-access grants, Celery/outbox delivery, OpenAPI annotations for APIViews. |
+| P3 SaaS Management | In review | Versioned plans, subscriptions and lifecycle, entitlements (modules, limits, metered, API rate), invoicing and manual payments, billing cycle, revenue metrics, console and portal UI. Open items: payment gateway (D2), tax provider per jurisdiction (D1), scheduler wiring (Celery beat), PDF invoices. |
+
 ## 3. Definition of Done (every module)
 1. Manifest complete (deps, permissions, features, settings, events, nav).
 2. Models tenant-scoped, RLS + composite FKs, data dictionary updated.

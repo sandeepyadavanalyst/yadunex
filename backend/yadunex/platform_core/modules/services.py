@@ -17,9 +17,11 @@ from .models import PlatformModule, TenantModule
 
 
 def is_entitled(module_code: str) -> bool:
-    """Subscription entitlement check. Phase 3 replaces this with the entitlement engine (ADR-006);
-    until then every catalog module is entitled. Call sites are already in place."""
-    return True
+    """Subscription entitlement (ADR-006). Core platform modules are always available."""
+    from yadunex.platform_core.billing import entitlements
+
+    manifest = _manifest(module_code)
+    return (not manifest.toggleable) or entitlements.module_entitled(module_code)
 
 
 def sync_catalog(using: str = "default") -> None:
@@ -45,15 +47,19 @@ def _manifest(code: str) -> ModuleManifest:
 
 
 def enabled_codes() -> set[str]:
+    """Enabled AND entitled. A module that drops out of the subscription stops being usable but keeps
+    its data and its 'enabled' record, so re-entitlement restores it instantly (docs/04 §4)."""
     toggled = set(TenantModule.objects.filter(status=TenantModule.Status.ENABLED).values_list("module_code", flat=True))
-    return toggled | {m.code for m in registry.all() if not m.toggleable}
+    return {c for c in toggled if is_entitled(c)} | {m.code for m in registry.all() if not m.toggleable}
 
 
 def is_enabled(code: str) -> bool:
     manifest = _manifest(code)
     if not manifest.toggleable:
         return True
-    return TenantModule.objects.filter(module_code=code, status=TenantModule.Status.ENABLED).exists()
+    return (
+        is_entitled(code) and TenantModule.objects.filter(module_code=code, status=TenantModule.Status.ENABLED).exists()
+    )
 
 
 def ensure_enabled(code: str) -> None:
@@ -128,6 +134,7 @@ def tenant_catalog() -> list[dict]:
             "depends_on": m.hard_dependencies(),
             "enabled": m.code in enabled,
             "entitled": is_entitled(m.code),
+            "required_feature": f"module:{m.code}" if m.toggleable else None,
         }
         for m in registry.all()
     ]

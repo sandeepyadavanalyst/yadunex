@@ -1,7 +1,7 @@
 import { createBffHandler } from "@yadunex/api-client/bff";
 
 /** Only tenant-portal API areas are reachable through this BFF; the platform realm is not. */
-const ALLOWED = [/^me(\/|$)/, /^institute$/, /^campuses(\/|$)/, /^iam\//, /^config\//, /^modules(\/|$)/, /^audit\//,
+const ALLOWED = [/^me(\/|$)/, /^institute$/, /^campuses(\/|$)/, /^iam\//, /^config\//, /^modules(\/|$)/, /^audit\//, /^billing\//,
   /^auth\/accept-invite$/];
 
 const handler = createBffHandler({

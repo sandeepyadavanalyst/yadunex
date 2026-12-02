@@ -77,6 +77,11 @@ NON_ID_ENDPOINTS = {
     "modules": "tests/test_config_modules_audit.py::test_module_disable_blocked_by_dependents_and_core_is_fixed",
     "modules/<slug:code>:enable": "test_module_toggles_are_tenant_scoped",
     "modules/<slug:code>:disable": "test_module_toggles_are_tenant_scoped",
+    "billing/subscription": "tests/test_billing.py::test_tenant_billing_view_and_invoice_isolation",
+    "billing/plans": "public catalog (no tenant data)",
+    "billing/invoices": "tests/test_billing.py::test_tenant_billing_view_and_invoice_isolation",
+    "billing/invoices/<uuid:pk>": "tests/test_billing.py::test_tenant_billing_view_and_invoice_isolation",
+    "billing/plan-change-requests": "test_plan_change_requests_are_tenant_scoped",
 }
 COVERAGE = (
     {f"^{u[0][len('/api/v1/') :]}$" for u in DETAIL_RESOURCES.values()}
@@ -251,3 +256,10 @@ def test_session_bound_to_a_cannot_be_used_on_b_host(world):
 def test_unbound_session_cannot_reach_tenant_endpoints(world):
     r = client_for(world.a_admin).get("/api/v1/campuses")
     assert r.status_code == 403 and r.data["code"] == "TENANT_CONTEXT_REQUIRED"
+
+
+def test_plan_change_requests_are_tenant_scoped(world):
+    a = client_for(world.a_admin, institute_id=world.a.id)
+    a.post("/api/v1/billing/plan-change-requests", {"plan_code": "enterprise"}, format="json")
+    b = client_for(world.b_admin, institute_id=world.b.id)
+    assert b.get("/api/v1/billing/plan-change-requests").data["data"] == []
