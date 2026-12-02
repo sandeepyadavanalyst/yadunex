@@ -367,3 +367,89 @@ export interface Lesson {
 }
 
 export interface TemplateInfo { code: string; label: string; programs: string[]; subjects: number }
+
+// --- People (Phase 5) ---------------------------------------------------------------------------
+export interface PersonSummary { first_name: string; last_name: string; display_name: string; email: string; phone: string; date_of_birth?: string | null; gender?: string }
+
+export interface StudentRow {
+  id: string;
+  admission_no: string;
+  status: string;
+  home_campus_id: string;
+  admission_date: string;
+  has_login: boolean;
+  profile: PersonSummary;
+  current: { enrollment_id: string; section_id: string; section: string; academic_year: string; roll_no: string } | null;
+}
+
+export interface GuardianOnStudent {
+  link_id: string;
+  guardian_id: string;
+  relationship: string;
+  is_primary: boolean;
+  can_pay_fees: boolean;
+  can_view_results: boolean;
+  can_pickup: boolean;
+  receives_notifications: boolean;
+  has_login: boolean;
+  profile: PersonSummary;
+  children: number;
+}
+
+export interface StudentDetail extends StudentRow {
+  custom_fields: Record<string, unknown>;
+  guardians: GuardianOnStudent[];
+  enrollments: { id: string; section: string; academic_year: string; roll_no: string; status: string; start_date: string; end_date: string | null }[];
+  status_reason: string;
+}
+
+export interface Transfer { id: string; student_id: string; student_name: string; from_section: string; to_section_id: string; to_section_name: string; status: string; reason: string; decision_note: string; created_at: string; decided_at: string | null }
+
+export interface AdmissionCycle {
+  id: string;
+  name: string;
+  academic_year_id: string;
+  academic_year: string;
+  campus_id: string | null;
+  status: "draft" | "open" | "closed";
+  opens_on: string;
+  closes_on: string;
+  program_level_ids: string[];
+  form_fields: { key: string; label: string; type?: string; required?: boolean; options?: string[] }[];
+  public: boolean;
+  accepting: boolean;
+}
+
+export interface ApplicationRow {
+  id: string;
+  application_no: string;
+  status: string;
+  cycle_id: string;
+  cycle: string;
+  campus_id: string;
+  program_level_id: string;
+  program_level: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string | null;
+  gender: string;
+  email: string;
+  phone: string;
+  guardians: { first_name: string; last_name?: string; email?: string; phone?: string; relationship?: string }[];
+  form_data: Record<string, unknown>;
+  source: string;
+  offered_section_id: string | null;
+  offered_section: string | null;
+  student_id: string | null;
+  decision_note: string;
+  created_at: string;
+}
+
+export interface PublicAdmissions {
+  institute: { name: string; branding: { primary_color?: string } };
+  campuses: { id: string; name: string }[];
+  cycles: { id: string; name: string; campus_id: string | null; closes_on: string; form_fields: AdmissionCycle["form_fields"]; levels: { id: string; name: string }[] }[];
+}
+
+export interface FacultyRow { id: string; employee_no: string; designation: string; status: string; org_unit: string | null; joined_on: string | null; campus_ids: string[]; teaching_load: number | null; membership_id: string; display_name: string; email: string }
+export interface StaffRow { id: string; employee_no: string; designation: string; status: string; org_unit: string | null; campus_id: string | null; reports_to_id: string | null; membership_id: string; display_name: string; email: string }
