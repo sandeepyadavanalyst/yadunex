@@ -63,6 +63,7 @@ export interface MeContext {
   modules?: Record<string, { enabled: boolean; entitled: boolean }>;
   permissions?: string[];
   navigation?: NavItem[];
+  billing?: BillingSummary | null;
 }
 
 export interface Campus {
@@ -121,6 +122,7 @@ export interface ModuleInfo {
   depends_on: string[];
   enabled: boolean;
   entitled: boolean;
+  required_feature: string | null;
 }
 
 export interface AuditEntry {
@@ -145,6 +147,7 @@ export interface PlatformInstitute {
   institute_type: string;
   status: string;
   status_reason: string;
+  status_hold: string;
   default_timezone: string;
   default_currency: string;
   created_at: string;
@@ -153,4 +156,106 @@ export interface PlatformInstitute {
 export interface PlatformDashboard {
   institutes: { total: number; by_status: Record<string, number> };
   modules: { catalog: number; implemented: number };
+}
+
+// --- Billing (Phase 3) -------------------------------------------------------------------------
+export type SubscriptionStatus = "trialing" | "active" | "past_due" | "grace" | "suspended" | "cancelled" | "expired";
+
+export interface BillingSummary {
+  status: SubscriptionStatus;
+  plan: string;
+  trial_ends_at: string | null;
+  current_period_end: string;
+  grace_ends_at: string | null;
+  cancel_at_period_end: boolean;
+}
+
+export interface Subscription {
+  id: string;
+  status: SubscriptionStatus;
+  plan: { code: string; name: string; version: number };
+  scheduled_plan: { code: string; name: string } | null;
+  billing_period: string;
+  currency: string;
+  price: string | null;
+  current_period_start: string;
+  current_period_end: string;
+  trial_ends_at: string | null;
+  grace_ends_at: string | null;
+  cancel_at_period_end: boolean;
+  addons: { code: string; name: string; quantity: number }[];
+}
+
+export interface UsageRow {
+  feature: string;
+  name: string;
+  unit: string;
+  kind: string;
+  limit: number | null;
+  used: number | null;
+}
+
+export interface TenantBilling {
+  subscription: Subscription | null;
+  usage: UsageRow[];
+  modules: string[];
+  features: Record<string, boolean>;
+}
+
+export interface PlanVersion {
+  id: string;
+  plan: string;
+  name?: string;
+  version_no: number;
+  status: "draft" | "published" | "retired";
+  trial_days: number;
+  trial_limits: Record<string, number | null>;
+  published_at: string | null;
+  entitlements: Record<string, boolean | number | null>;
+  prices: { currency: string; billing_period: string; pricing_model: string; unit_amount: string }[];
+}
+
+export interface PlatformPlan {
+  code: string;
+  name: string;
+  visibility: string;
+  active: boolean;
+  versions: PlanVersion[];
+}
+
+export interface InvoiceSummary {
+  id: string;
+  number: string;
+  tenant_id: string;
+  institute?: string;
+  status: "issued" | "paid" | "void";
+  currency: string;
+  subtotal: string;
+  tax_total: string;
+  total: string;
+  amount_paid: string;
+  balance: string;
+  issued_at: string;
+  due_at: string;
+  paid_at: string | null;
+  period_start: string | null;
+  period_end: string | null;
+  void_reason: string;
+  lines?: { kind: string; description: string; quantity: string; unit_amount: string; amount: string }[];
+  payments?: { amount: string; method: string; reference: string; received_at: string }[];
+}
+
+export interface FeatureDef {
+  code: string;
+  kind: "module" | "boolean" | "limit" | "metered";
+  name: string;
+  unit: string;
+}
+
+export interface RevenueMetrics {
+  mrr: Record<string, string>;
+  arr: Record<string, string>;
+  subscriptions_by_status: Record<string, number>;
+  expiring_30d: number;
+  outstanding: Record<string, string>;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Page, PlatformInstitute } from "@yadunex/api-client";
+import type { Page, PlatformInstitute, PlatformPlan } from "@yadunex/api-client";
 import { Badge, Banner, Button, DataTable, Dialog, Field, Input, PageHeader, Select } from "@yadunex/ui";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
@@ -10,6 +10,7 @@ import { errorText, useLoad } from "@/lib/hooks";
 const TYPES = ["school", "college", "university", "coaching", "training", "technical", "professional", "vocational", "other"];
 const blank = () => ({
   slug: "", legal_name: "", display_name: "", institute_type: "school", default_timezone: "UTC", default_currency: "USD",
+  plan_code: "trial", billing_period: "monthly",
   campuses: [{ code: "MAIN", name: "Main Campus" }], admin: { email: "", first_name: "", last_name: "" },
 });
 
@@ -17,6 +18,7 @@ export default function Institutes() {
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
   const { data, reload, loading } = useLoad(() => api.get<Page<PlatformInstitute>>("/platform/institutes", { status, q }), [status, q]);
+  const plans = useLoad(() => api.get<{ data: PlatformPlan[] }>("/platform/billing/plans"), []);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(blank());
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +76,16 @@ export default function Institutes() {
             <Field label="Type">{(p) => <Select {...p} value={form.institute_type} onChange={(e) => setForm({ ...form, institute_type: e.target.value })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</Select>}</Field>
             <Field label="Time zone">{(p) => <Input {...p} value={form.default_timezone} onChange={(e) => setForm({ ...form, default_timezone: e.target.value })} />}</Field>
             <Field label="Currency">{(p) => <Input {...p} maxLength={3} value={form.default_currency} onChange={(e) => setForm({ ...form, default_currency: e.target.value.toUpperCase() })} />}</Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Plan">{(p) => (
+              <Select {...p} value={form.plan_code} onChange={(e) => setForm({ ...form, plan_code: e.target.value })}>
+                {(plans.data?.data ?? []).filter((x) => x.active).map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
+              </Select>)}</Field>
+            <Field label="Billing period">{(p) => (
+              <Select {...p} value={form.billing_period} onChange={(e) => setForm({ ...form, billing_period: e.target.value })}>
+                <option value="monthly">Monthly</option><option value="annual">Annual</option>
+              </Select>)}</Field>
           </div>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-medium">Campuses</legend>

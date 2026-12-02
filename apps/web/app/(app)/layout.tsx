@@ -144,6 +144,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               {institute.read_only ? (
                 <Banner tone="warning">
                   This institute is in read-only mode. You can view and export records, but changes are disabled.
+                  {me.billing ? <> <Link className="underline" href="/billing">Review your plan</Link>.</> : null}
+                </Banner>
+              ) : null}
+              {me.billing?.status === "trialing" && me.billing.trial_ends_at ? (
+                <Banner tone="info">
+                  Free trial: {Math.max(0, Math.ceil((new Date(me.billing.trial_ends_at).getTime() - Date.now()) / 86400000))} days left.{" "}
+                  <Link className="underline" href="/billing">Choose a plan</Link>
+                </Banner>
+              ) : null}
+              {me.billing && ["past_due", "grace"].includes(me.billing.status) ? (
+                <Banner tone="warning">
+                  A payment is overdue.{" "}
+                  {me.billing.grace_ends_at ? `Access becomes read-only on ${new Date(me.billing.grace_ends_at).toLocaleDateString()}. ` : ""}
+                  <Link className="underline" href="/billing">View invoices</Link>
                 </Banner>
               ) : null}
               {error ? <Banner tone="danger">{error}</Banner> : null}

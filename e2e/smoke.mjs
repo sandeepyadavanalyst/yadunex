@@ -61,6 +61,7 @@ try {
   await admin.getByLabel("Subdomain").fill("sunrise");
   await admin.getByLabel("Time zone").fill("Asia/Kolkata");
   await admin.getByLabel("Currency").fill("INR");
+  await admin.getByLabel("Plan", { exact: true }).selectOption("standard");
   await admin.getByRole("button", { name: "Add campus" }).click();
   await admin.getByLabel("Campus 2 code").fill("NORTH");
   await admin.getByLabel("Campus 2 name").fill("North Campus");
@@ -117,6 +118,63 @@ try {
   await web.getByText("Student Attendance enabled.").waitFor();
   step("module enablement enforces dependencies");
 
+  // ---------------- Plan, limits and upgrade (Phase 3) ----------------
+  await web.goto(`${WEB}/billing`);
+  await web.getByText("Standard", { exact: true }).waitFor();
+  await web.getByText("2 of 3").waitFor(); // campuses used vs plan limit
+  await web.screenshot({ path: `${OUT}/05-portal-billing.png` });
+  step("portal shows plan, usage against limits and the onboarding invoice");
+
+  await web.goto(`${WEB}/settings/modules`);
+  const lmsRow = web.getByRole("row", { name: /Learning Management System/ });
+  await lmsRow.getByText("not in your plan").waitFor();
+  expect((await lmsRow.getByRole("button", { name: "Enable" }).count()) === 0, "un-entitled module cannot be enabled");
+  step("modules outside the plan are marked and cannot be enabled");
+
+  await web.goto(`${WEB}/campuses`);
+  for (const [code, name] of [["EAST", "East Campus"], ["WEST", "West Campus"]]) {
+    await web.getByRole("button", { name: "Add campus" }).click();
+    await web.getByLabel("Code").fill(code);
+    await web.getByLabel("Name", { exact: true }).fill(name);
+    await web.getByRole("button", { name: "Create" }).click();
+    if (code === "EAST") await web.getByRole("link", { name: "East Campus" }).waitFor();
+  }
+  await web.getByText("Your plan allows 3 campuses.", { exact: false }).waitFor();
+  await web.screenshot({ path: `${OUT}/06-portal-plan-limit.png` });
+  await web.keyboard.press("Escape");
+  step("the 4th campus is refused with a clear plan-limit message");
+
+  await web.goto(`${WEB}/billing`);
+  await web.getByRole("button", { name: "Request plan change" }).click();
+  await web.getByRole("dialog").getByLabel("Plan").selectOption("professional");
+  await web.getByRole("button", { name: "Send request" }).click();
+  await web.getByText(/Request sent/).waitFor();
+  step("institute admin requested an upgrade");
+
+  await admin.getByRole("link", { name: "Billing" }).click();
+  await admin.getByText("Open plan-change requests").waitFor();
+  await admin.getByRole("button", { name: /^YX\// }).first().click();
+  const invoiceDialog = admin.getByRole("dialog");
+  await invoiceDialog.getByLabel("Reference").fill("UTR-0001");
+  await invoiceDialog.getByRole("button", { name: "Record payment" }).click();
+  await invoiceDialog.getByText("paid", { exact: true }).waitFor();
+  await admin.screenshot({ path: `${OUT}/07-console-invoice-paid.png` });
+  await invoiceDialog.getByRole("button", { name: "Close" }).click();
+  await admin.getByRole("button", { name: "Mark done" }).click();
+  step("console recorded the payment for the onboarding invoice");
+
+  await admin.getByRole("link", { name: "Institutes" }).click();
+  await admin.getByRole("link", { name: "Sunrise Academy" }).click();
+  await admin.getByLabel("Change plan").selectOption("professional");
+  await admin.getByRole("button", { name: "Apply" }).click();
+  await admin.getByText(/Plan changed now/).waitFor();
+  await admin.screenshot({ path: `${OUT}/08-console-subscription.png`, fullPage: true });
+  step("console upgraded the plan immediately (prorated invoice issued)");
+
+  await web.goto(`${WEB}/settings/modules`);
+  await web.getByRole("row", { name: /Learning Management System/ }).getByRole("button", { name: "Enable" }).waitFor();
+  step("the upgrade took effect in the portal at once");
+
   // ---------------- Security checks from the browser ----------------
   const status = (path, init) => web.evaluate(async ([p, i]) => (await fetch(p, i)).status, [path, init]);
   expect((await status("/bff/platform/dashboard")) === 404, "portal BFF must not proxy the platform API");
@@ -127,10 +185,10 @@ try {
   step("portal cannot reach the platform realm; CSRF header enforced");
 
   // ---------------- Suspension → read-only ----------------
-  await admin.getByRole("link", { name: "Sunrise Academy" }).click();
   await admin.getByRole("button", { name: "Suspend" }).click();
-  await admin.getByLabel(/Reason/).fill("Invoice overdue");
-  await admin.getByRole("button", { name: "Confirm" }).click();
+  const suspendDialog = admin.getByRole("dialog");
+  await suspendDialog.getByLabel(/Reason/).fill("Invoice overdue");
+  await suspendDialog.getByRole("button", { name: "Confirm" }).click();
   await admin.getByText("suspended", { exact: true }).waitFor();
   await web.goto(`${WEB}/campuses`);
   await web.getByText(/read-only mode/).waitFor();

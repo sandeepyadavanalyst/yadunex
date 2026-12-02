@@ -59,13 +59,16 @@ export default function Modules() {
             render: (m) => (
               <div className="flex gap-1">
                 <Badge>{m.enabled ? "enabled" : "disabled"}</Badge>
+                {!m.entitled ? <Badge tone="warning">not in your plan</Badge> : null}
                 {!m.implemented ? <Badge tone="neutral">coming soon</Badge> : null}
               </div>
             ),
           },
           {
             key: "action", header: "", className: "text-right",
-            render: (m) => (editable ? (
+            render: (m) => (!m.entitled ? (
+              can("billing.subscription.view") ? <a className="text-sm text-brand underline" href="/billing">Upgrade</a> : null
+            ) : editable ? (
               <Button variant={m.enabled ? "secondary" : "primary"} onClick={() => void toggle(m)}>
                 {m.enabled ? "Disable" : "Enable"}
               </Button>

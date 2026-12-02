@@ -56,6 +56,7 @@ def institute_payload(inst: Institute) -> dict:
         "institute_type": inst.institute_type,
         "status": inst.status,
         "status_reason": inst.status_reason,
+        "status_hold": inst.status_hold,
         "default_timezone": inst.default_timezone,
         "default_currency": inst.default_currency,
         "created_at": inst.created_at,

@@ -277,3 +277,39 @@ export function Dialog({
     </dialog>
   );
 }
+
+/** Usage vs limit meter. `limit` null = unlimited; `used` null = not measured yet. */
+export function UsageMeter({ label, used, limit, unit }: { label: string; used: number | null; limit: number | null; unit?: string }) {
+  const pct = used !== null && limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const tone = limit === null || used === null ? "bg-brand" : pct >= 100 ? "bg-danger" : pct >= 80 ? "bg-warning" : "bg-brand";
+  const text =
+    used === null ? (limit === null ? "Unlimited" : `${limit.toLocaleString()} ${unit ?? ""}`.trim())
+      : `${used.toLocaleString()} of ${limit === null ? "unlimited" : limit.toLocaleString()}`;
+  return (
+    <div>
+      <div className="mb-1 flex justify-between text-sm">
+        <span className="text-text">{label}</span>
+        <span className="tabular-nums text-text-muted">{text}</span>
+      </div>
+      <div
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={limit ?? undefined}
+        aria-valuenow={used ?? undefined}
+        className="h-2 overflow-hidden rounded-full bg-surface-sunken"
+      >
+        <div className={cx("h-full rounded-full", tone)} style={{ width: `${limit === null ? 0 : pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function formatMoney(amount: string | number | null | undefined, currency: string): string {
+  if (amount === null || amount === undefined) return "—";
+  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(Number(amount));
+}
+
+export function formatDate(iso: string | null | undefined): string {
+  return iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—";
+}

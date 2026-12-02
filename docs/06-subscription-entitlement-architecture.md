@@ -140,3 +140,16 @@ All transitions are executed by `SubscriptionService.transition(event)`. Each on
 - Payments: a `PaymentGateway` adapter (shared with the tenant fee module, but with **platform** merchant credentials), plus manual payment recording (bank transfer/cheque) with proof upload and Super Admin verification.
 - Credit notes for refunds and corrections. Invoices are immutable once issued.
 - Revenue metrics (MRR, ARR, churn, expansion) are computed by a nightly job into `platform_revenue_metrics`.
+
+## 8. Implementation notes (Phase 3)
+
+| Topic | Implementation |
+|---|---|
+| Code | `backend/yadunex/platform_core/billing/` (`entitlements.py`, `services.py`, `models.py`, `seed.py`) |
+| Feature codes | `module:<code>` (from the module catalog), `limit:max_campuses / max_users / max_students / max_faculty / storage_gb / audit_retention_years`, `rate:api_requests_per_min`, `metered:sms_messages / email_messages`, `feature:custom_domain / sso / public_api / dedicated_db` |
+| Stock limits | Counted live inside the creating transaction under a per-tenant, per-feature advisory lock, so they cannot drift or be overshot by concurrent requests. Archived campuses and ended memberships do not count. |
+| Metered usage | `billing_usage_counter` per tenant, feature and month. Invitation emails consume `metered:email_messages` today; SMS arrives with the communication module. |
+| Institute status | Follows the subscription (`trialing` → trialing; `active`, `past_due`, `grace` → active; `suspended`, `expired`, `cancelled` → suspended/read-only) **unless** platform staff placed a manual hold (`status_hold`). The console's "Activate" only releases a manual hold; billing suspensions are resolved by payment or reactivation. |
+| Onboarding | Creates the subscription before anything else, so campuses must fit the chosen plan (the default trial allows 1 campus). |
+| Billing cycle | `manage.py run_billing_cycle` (idempotent; to be scheduled daily with Celery beat). |
+| Not yet implemented | Online payment gateway (open decision D2), jurisdiction tax providers (D1; a flat-rate provider is configurable via `YX_BILLING["TAX"]`), invoice PDFs, credit notes (voiding unpaid invoices is supported), dunning emails. |

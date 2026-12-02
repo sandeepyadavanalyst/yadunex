@@ -141,9 +141,10 @@ def enforce_limit(code: str, increment: int = 1) -> None:
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"quota:{ctx.tenant_id}:{code}"])
     current = _COUNTERS[code]()
     if current + increment > limit:
-        name = all_features()[code].name
+        feature = all_features()[code]
         raise EntitlementLimitReached(
-            f"Your plan allows {limit} ({name}). Upgrade your plan or remove unused records.",
+            f"Your plan allows {limit} {feature.unit or feature.name.lower()}. "
+            "Upgrade your plan or archive records you no longer use.",
             meta={"feature": code, "limit": limit, "current": current},
         )
 
@@ -194,7 +195,7 @@ def usage_report(tenant_id) -> list[dict]:
         "rate:api_requests_per_min",
     ]:
         f = feats[code]
-        used = stock.get(code, metered.get(code)) if f.kind in ("limit", "metered") else None
+        used = stock.get(code, metered.get(code, 0)) if f.kind in ("limit", "metered") else None
         if code in ("limit:storage_gb", "rate:api_requests_per_min"):
             used = None  # measured by later phases (files, gateway metrics)
         rows.append(

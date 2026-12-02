@@ -10,6 +10,8 @@ import { api } from "@/lib/api";
 const NAV = [
   { href: "/", label: "Dashboard" },
   { href: "/institutes", label: "Institutes" },
+  { href: "/billing", label: "Billing" },
+  { href: "/plans", label: "Plans" },
   { href: "/modules", label: "Module catalog" },
   { href: "/audit", label: "Platform audit" },
 ];
