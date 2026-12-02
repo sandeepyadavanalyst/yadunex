@@ -50,6 +50,9 @@ VersionConflict = _error("VersionConflict", 409, "The record was changed by some
 StateTransitionInvalid = _error("StateTransitionInvalid", 409, "This action is not allowed in the current state")
 DependencyConflict = _error("DependencyConflict", 409, "This change conflicts with dependent records")
 ValidationFailed = _error("ValidationFailed", 422, "Validation failed")
+EntitlementLimitReached = _error("EntitlementLimitReached", 409, "Plan limit reached")
+QuotaExhausted = _error("QuotaExhausted", 402, "Usage allowance exhausted")
+FeatureNotEntitled = _error("FeatureNotEntitled", 403, "This feature is not included in your subscription")
 
 _DRF_MAP = {
     exceptions.NotAuthenticated: (401, "AUTH_REQUIRED", "Authentication required"),

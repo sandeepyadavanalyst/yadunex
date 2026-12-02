@@ -14,6 +14,7 @@ ONBOARD = {
     "default_currency": "INR",
     "campuses": [{"code": "MAIN", "name": "Main Campus"}, {"code": "EAST", "name": "East Campus"}],
     "admin": {"email": "owner@charlie.test", "first_name": "Chandra"},
+    "plan_code": "standard",
 }
 
 
@@ -43,7 +44,7 @@ def test_onboarding_creates_isolated_ready_to_use_tenant(world, django_capture_o
     with django_capture_on_commit_callbacks(execute=True):
         r = c.post("/platform/v1/institutes", ONBOARD, format="json")
     assert r.status_code == 201, r.data
-    assert r.data["status"] == "active"
+    assert r.data["status"] == "active"  # paid plan → active subscription → active institute
     assert mail.outbox[-1].to == ["owner@charlie.test"]
     import re
 
@@ -89,6 +90,19 @@ def test_onboarding_accepts_blank_optional_last_name(world):
     """Regression (found by E2E): forms send "" for optional fields."""
     body = {**ONBOARD, "admin": {"email": "x@charlie.test", "first_name": "X", "last_name": ""}}
     assert platform_client(world.root).post("/platform/v1/institutes", body, format="json").status_code == 201
+
+
+def test_onboarding_must_fit_the_plan(world):
+    """The default trial allows one campus: onboarding with two is refused and nothing is created."""
+    c = platform_client(world.root)
+    body = {k: v for k, v in ONBOARD.items() if k != "plan_code"}
+    r = c.post("/platform/v1/institutes", body, format="json")
+    assert r.status_code == 409 and r.data["code"] == "ENTITLEMENT_LIMIT_REACHED"
+    assert r.data["meta"]["limit"] == 1
+    assert c.get("/platform/v1/institutes", {"q": "Charlie"}).data["data"] == []
+    one = {**body, "campuses": ONBOARD["campuses"][:1]}
+    r = c.post("/platform/v1/institutes", one, format="json")
+    assert r.status_code == 201 and r.data["status"] == "trialing"
 
 
 def test_onboarding_validation(world):

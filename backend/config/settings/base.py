@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "yadunex.platform_core.rbac",
     "yadunex.platform_core.configuration",
     "yadunex.platform_core.audit",
+    "yadunex.platform_core.billing",
     "yadunex.platform_core.modules",
 ]
 
@@ -94,6 +95,16 @@ YX_AUTH = {
 }
 # Fernet key (urlsafe base64, 32 bytes) for field-level encryption of secrets (MFA seeds, gov IDs).
 YX_FIELD_ENCRYPTION_KEY = env("YX_FIELD_ENCRYPTION_KEY")
+YX_BILLING = {
+    "ISSUER_CODE": env("YX_BILLING_ISSUER", "YX"),
+    "FISCAL_YEAR_START_MONTH": 4,
+    "PAYMENT_TERMS_DAYS": 7,
+    "PAST_DUE_TO_GRACE_DAYS": 7,
+    "GRACE_DAYS": 15,
+    # Tax provider is jurisdiction-specific (open decision D1). None = no tax lines.
+    # Example: {"name": "GST", "rate": "18.00"}
+    "TAX": None,
+}
 YX_PLATFORM_BASE_DOMAIN = env("YX_PLATFORM_BASE_DOMAIN", "yadunex.app")
 YX_PUBLIC_APP_URL = env("YX_PUBLIC_APP_URL", "https://app.yadunex.app")
 

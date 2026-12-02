@@ -49,6 +49,9 @@ class Institute(BaseModel):
     institute_type = models.CharField(max_length=32, choices=Type.choices)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     status_reason = models.TextField(blank=True)
+    # Set when platform staff suspend/deactivate manually; while set, subscription changes do not alter
+    # the operational status (docs/06 §5). Cleared on manual activation.
+    status_hold = models.CharField(max_length=16, blank=True)
     default_locale = models.CharField(max_length=16, default="en")
     default_timezone = models.CharField(max_length=64, default="UTC")
     default_currency = models.CharField(max_length=3, default="USD")

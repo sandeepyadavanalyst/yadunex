@@ -262,6 +262,23 @@ def _tenant_context_payload(ctx) -> dict:
         "modules": {m["code"]: {"enabled": m["enabled"], "entitled": m["entitled"]} for m in modules.tenant_catalog()},
         "permissions": permissions,
         "navigation": nav,
+        "billing": _billing_summary(inst.id) if "billing.subscription.view" in permissions else None,
         "rbac_version": inst.rbac_version,
         "config_version": inst.config_version,
+    }
+
+
+def _billing_summary(tenant_id) -> dict | None:
+    from yadunex.platform_core.billing.entitlements import live_subscription
+
+    sub = live_subscription(tenant_id)
+    if sub is None:
+        return None
+    return {
+        "status": sub.status,
+        "plan": sub.plan_version.plan.name,
+        "trial_ends_at": sub.trial_ends_at,
+        "current_period_end": sub.current_period_end,
+        "grace_ends_at": sub.grace_ends_at,
+        "cancel_at_period_end": sub.cancel_at_period_end,
     }

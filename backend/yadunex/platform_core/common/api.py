@@ -22,6 +22,10 @@ class ContextCleanupMixin:
 
 class TenantAPIMixin(ContextCleanupMixin):
     module_code: str = ""
+
+    def get_throttles(self):
+        return [*super().get_throttles(), TenantRateThrottle()]
+
     permission_map: dict[str, str] = {}
     campus_field: str | None = None  # None → institute-level resource
     allow_when_read_only = False
@@ -83,6 +87,9 @@ PLATFORM_PERMISSIONS = {
     "platform.tenant.manage": {"super_admin"},
     "platform.catalog.view": {"super_admin", "support", "billing", "auditor"},
     "platform.audit.view": {"super_admin", "auditor"},
+    "platform.billing.view": {"super_admin", "billing", "support", "auditor"},
+    "platform.billing.manage": {"super_admin", "billing"},
+    "platform.plan.manage": {"super_admin"},
 }
 
 
@@ -104,3 +111,35 @@ class PlatformAPIView(ContextCleanupMixin, APIView):
         if staff.role not in PLATFORM_PERMISSIONS[code]:
             raise PermissionDeniedError()
         self.staff = staff
+
+
+class TenantRateThrottle:
+    """Per-tenant API rate limit from the subscription (`rate:api_requests_per_min`), shared by all users
+    of the institute — protects other tenants from a noisy neighbour (NFR-PERF-006)."""
+
+    def allow_request(self, request, view) -> bool:
+        import time
+
+        from django.core.cache import cache
+
+        from yadunex.platform_core.billing import entitlements
+
+        ctx = get_current()
+        if ctx is None:
+            return True
+        limit = entitlements.value("rate:api_requests_per_min", ctx.tenant_id)
+        if limit is None:
+            return True
+        window = int(time.time() // 60)
+        key = f"t:{ctx.tenant_id}:rl:{window}"
+        cache.add(key, 0, 70)
+        try:
+            count = cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, 70)
+            count = 1
+        self._wait = 60 - (time.time() % 60)
+        return count <= limit
+
+    def wait(self):
+        return getattr(self, "_wait", 60)

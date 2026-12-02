@@ -43,5 +43,4 @@ CATALOG = [
     _m("alumni", "Alumni Management", "enterprise", "students"),
     _m("procurement", "Expense & Procurement", "professional", "department"),
     _m("reports", "Reports & Business Intelligence", "core"),
-    ModuleManifest(code="billing", name="Subscription & Billing", tier="platform", toggleable=False, implemented=False),
 ]
