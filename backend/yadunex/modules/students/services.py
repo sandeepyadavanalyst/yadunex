@@ -10,6 +10,7 @@ from django.utils import timezone
 from yadunex.platform_core.audit import services as audit
 from yadunex.platform_core.common.errors import DependencyConflict, StateTransitionInvalid, ValidationFailed
 
+from . import scoping
 from .models import Enrollment, Guardian, GuardianLink, Student, StudentTransfer
 
 
@@ -312,7 +313,29 @@ def request_transfer(student: Student, *, to_section_id, reason: str, requested_
         changes={"to_section": to_section.name},
         context={"reason": reason},
     )
+    from yadunex.platform_core.notify import services as notify
+
+    name = student.person_profile.display_name
+    notify.notify_holders(
+        "students.transfer.approve",
+        scoping.student_target(student),
+        exclude=[_membership_of(requested_by)],  # separation of duties: the requester can't approve anyway
+        kind="students.transfer.requested",
+        level="action",
+        title=f"Transfer awaiting approval: {name}",
+        body=f"{current.section.name} → {to_section.name}. Reason: {reason}"[:1000],
+        link="/students?tab=transfers",
+        source=("students.transfer", t.id),
+    )
     return t
+
+
+def _membership_of(user_id):
+    from yadunex.platform_core.tenancy.models import Membership
+
+    if user_id is None:
+        return None
+    return Membership.objects.filter(user_id=user_id).values_list("id", flat=True).first()
 
 
 @transaction.atomic
@@ -339,6 +362,18 @@ def decide_transfer(t: StudentTransfer, *, approve: bool, decided_by, note: str 
         t.id,
         campus_id=t.student.home_campus_id,
         context={"note": note},
+    )
+    from yadunex.platform_core.notify import services as notify
+
+    outcome = "approved" if approve else "rejected"
+    notify.notify(
+        [_membership_of(t.requested_by_id)],
+        kind=f"students.transfer.{outcome}",
+        level="info" if approve else "warning",
+        title=f"Transfer {outcome}: {t.student.person_profile.display_name}",
+        body=note[:1000],
+        link=f"/students/{t.student_id}",
+        source=("students.transfer", t.id),
     )
     return t
 

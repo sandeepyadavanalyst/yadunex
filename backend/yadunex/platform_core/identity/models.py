@@ -34,6 +34,8 @@ class User(AbstractBaseUser, BaseModel):
     locked_until = models.DateTimeField(null=True, blank=True)
     preferred_locale = models.CharField(max_length=16, blank=True)
     password_changed_at = models.DateTimeField(null=True, blank=True)
+    #: UI preferences that follow the person across institutes and devices (theme, density…). Not tenant data.
+    preferences = models.JSONField(default=dict, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS: list[str] = []
@@ -137,3 +139,19 @@ class PlatformStaff(BaseModel):
 
     def __str__(self):
         return f"{self.user_id} ({self.role})"
+
+
+class PasswordResetToken(BaseModel):
+    """Single-use, short-lived password reset link. Only the SHA-256 of the token is stored."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "identity_password_reset"
+        indexes = [models.Index(fields=["user", "used_at"], name="identity_pwreset_user_idx")]
+
+    def __str__(self):
+        return f"password reset for {self.user_id}"

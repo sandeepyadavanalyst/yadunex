@@ -28,6 +28,8 @@ INSTALLED_APPS = [
     "yadunex.platform_core.billing",
     "yadunex.platform_core.modules",
     "yadunex.platform_core.numbering",
+    "yadunex.platform_core.notify",
+    "yadunex.platform_core.search",
     # Business modules (each replaces its catalog placeholder with a full manifest)
     "yadunex.modules.department",
     "yadunex.modules.academics",
@@ -102,6 +104,7 @@ YX_AUTH = {
     "JWT_PRIVATE_KEY": env("YX_JWT_PRIVATE_KEY"),
     "PLATFORM_REQUIRE_MFA": True,
     "INVITE_TTL_DAYS": 7,
+    "PASSWORD_RESET_TTL_MINUTES": 60,
 }
 # Fernet key (urlsafe base64, 32 bytes) for field-level encryption of secrets (MFA seeds, gov IDs).
 YX_FIELD_ENCRYPTION_KEY = env("YX_FIELD_ENCRYPTION_KEY")

@@ -190,6 +190,7 @@ class MeContextView(_Authed):
                 "email": user.email,
                 "locale": user.preferred_locale,
                 "mfa_enabled": services.confirmed_totp(user) is not None,
+                "preferences": user.preferences or {},
             },
             "memberships": memberships_for_user(user),
             "institute": None,
@@ -287,3 +288,124 @@ def _billing_summary(tenant_id) -> dict | None:
         "grace_ends_at": sub.grace_ends_at,
         "cancel_at_period_end": sub.cancel_at_period_end,
     }
+
+
+# --- password reset / change, profile -------------------------------------------------------------------
+class ForgotPasswordView(_Public):
+    def post(self, request):
+        identifier = request.data.get("identifier") or request.data.get("email")
+        if not isinstance(identifier, str) or not identifier.strip() or len(identifier) > 254:
+            raise serializers.ValidationError({"identifier": ["This field is required."]})
+        services.request_password_reset(identifier)
+        # Same answer whether or not the account exists.
+        return Response({"status": "accepted"}, status=202)
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=200)
+    password = serializers.CharField(max_length=256, trim_whitespace=False)
+
+
+class ResetPasswordView(_Public):
+    def post(self, request):
+        s = ResetPasswordSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        services.reset_password(s.validated_data["token"], s.validated_data["password"])
+        return Response({"status": "password_reset"})
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(max_length=256, trim_whitespace=False)
+    new_password = serializers.CharField(max_length=256, trim_whitespace=False)
+
+
+class ChangePasswordView(_Authed):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        s = ChangePasswordSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        services.change_password(
+            request.user, request.auth_session, s.validated_data["current_password"], s.validated_data["new_password"]
+        )
+        return Response({"status": "password_changed"})
+
+
+class ProfileUpdateSerializer(serializers.Serializer):
+    first_name = serializers.CharField(max_length=100, required=False)
+    last_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    locale = serializers.CharField(max_length=16, required=False, allow_blank=True)
+    preferences = serializers.DictField(required=False)
+
+
+class ProfileView(_Authed):
+    """The signed-in person: identity-level settings everywhere, plus their profile in the current institute."""
+
+    def _payload(self, request):
+        user = request.user
+        out = {
+            "email": user.email,
+            "phone_e164": user.phone_e164,
+            "locale": user.preferred_locale,
+            "preferences": user.preferences or {},
+            "mfa_enabled": services.confirmed_totp(user) is not None,
+            "password_changed_at": user.password_changed_at,
+            "profile": None,
+        }
+        p = self._person(request)
+        if p is not None:
+            out["profile"] = {
+                "first_name": p.first_name,
+                "last_name": p.last_name,
+                "display_name": p.display_name,
+                "phone": p.phone,
+            }
+        return out
+
+    def _person(self, request):
+        ctx = get_current()
+        if ctx is None or ctx.membership_id is None:
+            return None
+        from yadunex.platform_core.tenancy.models import PersonProfile
+
+        return PersonProfile.objects.filter(membership_id=ctx.membership_id).first()
+
+    def get(self, request):
+        return Response(self._payload(request))
+
+    def patch(self, request):
+        from django.db import transaction
+
+        from yadunex.platform_core.audit import services as audit
+
+        s = ProfileUpdateSerializer(data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        with transaction.atomic():
+            if "locale" in d or "preferences" in d:
+                services.update_preferences(request.user, locale=d.get("locale"), preferences=d.get("preferences"))
+            fields = [f for f in ("first_name", "last_name", "phone") if f in d]
+            if fields:
+                p = self._person(request)
+                if p is None:
+                    raise NotFoundError("Select an institute to edit your profile")
+                ctx = get_current()
+                if ctx.read_only:
+                    from yadunex.platform_core.common.errors import TenantReadOnly
+
+                    raise TenantReadOnly()
+                if "first_name" in d and not d["first_name"].strip():
+                    raise serializers.ValidationError({"first_name": ["This field may not be blank."]})
+                before = {f: getattr(p, f) for f in fields}
+                for f in fields:
+                    setattr(p, f, d[f].strip())
+                p.save()
+                audit.record(
+                    "profile.update_self",
+                    "tenancy.person_profile",
+                    p.id,
+                    changes=audit.diff(before, {f: getattr(p, f) for f in fields}),
+                )
+        return Response(self._payload(request))

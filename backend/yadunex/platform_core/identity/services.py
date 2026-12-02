@@ -16,7 +16,7 @@ from yadunex.platform_core.common.errors import InvalidCredentials, NotFoundErro
 from yadunex.platform_core.common.request_context import get_request_meta
 
 from . import crypto, tokens
-from .models import AuthSession, LoginEvent, MfaFactor, RetiredRefreshToken, User
+from .models import AuthSession, LoginEvent, MfaFactor, PasswordResetToken, RetiredRefreshToken, User
 
 log = logging.getLogger("yadunex.security")
 _DUMMY_HASH = None
@@ -282,3 +282,143 @@ def confirm_totp(user: User, session: AuthSession, code: str) -> None:
     if "otp" not in session.amr:
         session.amr = [*session.amr, "otp"]
         session.save(update_fields=["amr", "updated_at"])
+
+
+# --- password reset & change (FR-IAM-009) ---------------------------------------------------------------
+PASSWORD_RESET_PATH = "/reset-password"
+
+
+def request_password_reset(identifier: str) -> None:
+    """Email a single-use reset link. Silent for unknown, disabled or phone-only accounts: the response
+    never reveals whether an account exists (the caller always answers 202)."""
+    import secrets
+
+    from django.core.mail import send_mail
+
+    user = find_user(identifier)
+    if user is None or not user.is_active or not user.email:
+        security_event("password_reset_unknown", identifier=_identifier_hash(identifier))
+        return
+    raw = secrets.token_urlsafe(32)
+    now = timezone.now()
+    with transaction.atomic():
+        # Only the newest link works.
+        PasswordResetToken.objects.filter(user=user, used_at__isnull=True).update(used_at=now)
+        PasswordResetToken.objects.create(
+            user=user,
+            token_hash=tokens.hash_token(raw),
+            expires_at=now + timedelta(minutes=_cfg("PASSWORD_RESET_TTL_MINUTES")),
+        )
+        link = f"{settings.YX_PUBLIC_APP_URL}{PASSWORD_RESET_PATH}?token={raw}"
+        minutes = _cfg("PASSWORD_RESET_TTL_MINUTES")
+        email = user.email
+        transaction.on_commit(
+            lambda: send_mail(
+                subject="Reset your YADUNEX password",
+                message=(
+                    "Someone asked to reset the password for your YADUNEX account.\n\n"
+                    f"Choose a new password: {link}\n\nThis link expires in {minutes} minutes and works once. "
+                    "If you did not ask for this, ignore this email; your password is unchanged."
+                ),
+                from_email=None,
+                recipient_list=[email],
+            )
+        )
+    security_event("password_reset_requested", user=user.id)
+
+
+@transaction.atomic
+def reset_password(raw_token: str, new_password: str) -> None:
+    from django.contrib.auth.password_validation import validate_password
+    from django.core.exceptions import ValidationError as DjangoValidationError
+
+    now = timezone.now()
+    row = (
+        PasswordResetToken.objects.select_for_update()
+        .select_related("user")
+        .filter(token_hash=tokens.hash_token(raw_token or ""))
+        .first()
+    )
+    if row is None or row.used_at is not None or row.expires_at <= now or not row.user.is_active:
+        raise NotFoundError("This reset link is invalid or has expired")
+    try:
+        validate_password(new_password, row.user)
+    except DjangoValidationError as e:
+        raise ValidationFailed(
+            errors=[{"field": "password", "code": "weak", "message": m} for m in e.messages]
+        ) from None
+    user = row.user
+    user.set_password(new_password)
+    user.password_changed_at = now
+    user.failed_login_count = 0
+    user.locked_until = None
+    user.save(update_fields=["password", "password_changed_at", "failed_login_count", "locked_until", "updated_at"])
+    row.used_at = now
+    row.save(update_fields=["used_at", "updated_at"])
+    # Whoever had the old password is signed out everywhere.
+    AuthSession.objects.filter(user=user, revoked_at__isnull=True).update(
+        revoked_at=now, revoke_reason="password_reset"
+    )
+    security_event("password_reset_completed", user=user.id)
+
+
+@transaction.atomic
+def change_password(user: User, current_session: AuthSession, current_password: str, new_password: str) -> None:
+    from django.contrib.auth.password_validation import validate_password
+    from django.core.exceptions import ValidationError as DjangoValidationError
+
+    if not user.check_password(current_password):
+        raise ValidationFailed(
+            errors=[{"field": "current_password", "code": "invalid", "message": "Your current password is incorrect."}]
+        )
+    if current_password == new_password:
+        raise ValidationFailed(
+            errors=[{"field": "new_password", "code": "unchanged", "message": "Choose a different password."}]
+        )
+    try:
+        validate_password(new_password, user)
+    except DjangoValidationError as e:
+        raise ValidationFailed(
+            errors=[{"field": "new_password", "code": "weak", "message": m} for m in e.messages]
+        ) from None
+    now = timezone.now()
+    user.set_password(new_password)
+    user.password_changed_at = now
+    user.save(update_fields=["password", "password_changed_at", "updated_at"])
+    # Every other device must sign in again with the new password; this one stays signed in.
+    AuthSession.objects.filter(user=user, revoked_at__isnull=True).exclude(pk=current_session.pk).update(
+        revoked_at=now, revoke_reason="password_changed"
+    )
+    security_event("password_changed", user=user.id)
+
+
+PREFERENCE_SCHEMA = {
+    "theme": {"light", "dark", "system"},
+    "density": {"comfortable", "compact"},
+    "sidebar": {"expanded", "collapsed"},
+}
+
+
+def update_preferences(user: User, *, locale: str | None = None, preferences: dict | None = None) -> User:
+    errors = []
+    if preferences:
+        merged = dict(user.preferences or {})
+        for key, value in preferences.items():
+            allowed = PREFERENCE_SCHEMA.get(key)
+            if allowed is None:
+                errors.append({"field": f"preferences.{key}", "code": "unknown", "message": "Unknown preference"})
+            elif value not in allowed:
+                errors.append(
+                    {"field": f"preferences.{key}", "code": "invalid", "message": f"One of {sorted(allowed)}"}
+                )
+            else:
+                merged[key] = value
+        user.preferences = merged
+    if locale is not None:
+        if len(locale) > 16:
+            errors.append({"field": "locale", "code": "invalid", "message": "Invalid locale"})
+        user.preferred_locale = locale
+    if errors:
+        raise ValidationFailed(errors=errors)
+    user.save(update_fields=["preferences", "preferred_locale", "updated_at"])
+    return user

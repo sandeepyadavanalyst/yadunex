@@ -177,6 +177,22 @@ def submit(
         actor_type="user" if source == "staff" else "public",
         changes={"application_no": app.application_no, "source": source},
     )
+    if source == "public":
+        from yadunex.platform_core.notify import services as notify
+
+        from .api import app_target
+
+        app = Application.objects.select_related("program_level__program__org_unit").get(pk=app.pk)
+        notify.notify_holders(
+            "admissions.application.update",
+            app_target(app),
+            kind="admissions.application.submitted",
+            level="action",
+            title=f"New application: {first_name} {last_name}".strip(),
+            body=f"{app.application_no} · {app.program_level.name} · {cycle.name}",
+            link="/admissions",
+            source=("admissions.application", app.id),
+        )
     return app
 
 
