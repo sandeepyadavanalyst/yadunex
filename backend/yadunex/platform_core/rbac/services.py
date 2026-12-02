@@ -178,7 +178,7 @@ def _validate_scope(scope_type: str, scope_id):
                 }
             ]
         )
-    if scope_type == "institute":
+    if scope_type in ("institute", "self", "linked"):
         if scope_id is not None:
             raise ValidationFailed(errors=[{"field": "scope_id", "code": "invalid", "message": "Must be empty"}])
         return resolve("institute", None)

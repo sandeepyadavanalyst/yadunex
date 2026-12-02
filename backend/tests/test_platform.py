@@ -160,7 +160,7 @@ def test_deactivation_revokes_sessions_and_blocks_login(world):
 def test_platform_dashboard_and_audit(world):
     c = platform_client(world.root)
     dash = c.get("/platform/v1/dashboard").data
-    assert dash["institutes"]["total"] == 2 and dash["modules"]["catalog"] == 36
+    assert dash["institutes"]["total"] == 2 and dash["modules"]["catalog"] == 37
     c.post(f"/platform/v1/institutes/{world.b.id}:suspend", {"reason": "audit"}, format="json")
     log = c.get("/platform/v1/audit").data["data"]
     assert log[0]["action"] == "institute.status" and log[0]["context"]["reason"] == "audit"
