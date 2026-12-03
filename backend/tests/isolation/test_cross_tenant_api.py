@@ -177,6 +177,11 @@ COMMANDS = {
 }
 # Endpoints without object ids: covered by dedicated tests (named here for the coverage meta-test).
 NON_ID_ENDPOINTS = {
+    "files": "tests/test_files_delivery.py::test_upload_and_download_by_uploader_only",
+    "files/<uuid:pk>": "tests/test_files_delivery.py::test_upload_and_download_by_uploader_only",
+    "files/<uuid:pk>/content": "tests/test_files_delivery.py::test_upload_and_download_by_uploader_only",
+    "me/devices": "tests/test_files_delivery.py::test_push_tokens_register_per_member_and_move_between_members",
+    "me/devices:remove": "tests/test_files_delivery.py::test_push_tokens_register_per_member_and_move_between_members",
     "me/notifications": "tests/test_account_notify_search.py::test_notifications_reach_only_permitted_members_of_the_tenant",
     "me/notifications:read": "tests/test_account_notify_search.py::test_marking_read_only_touches_your_own_notifications",
     "search": "tests/test_account_notify_search.py::test_search_is_tenant_and_scope_filtered",

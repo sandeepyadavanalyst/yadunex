@@ -56,3 +56,33 @@ class NotificationReadView(_Mine):
             ids = serializers.ListField(child=serializers.UUIDField(), max_length=200).run_validation(ids)
         updated = services.mark_read(self.ctx.membership_id, ids)
         return Response({"updated": updated})
+
+
+class DeviceSerializer(serializers.Serializer):
+    platform = serializers.ChoiceField(["ios", "android", "web"])
+    token = serializers.CharField(max_length=512)
+
+
+class DeviceView(_Mine):
+    """The mobile app registers its push token after sign-in and removes it on sign-out."""
+
+    def post(self, request):
+        from .models import DeviceToken
+
+        s = DeviceSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        # A token belongs to one device; if another member of this institute used the device before, it moves.
+        DeviceToken.objects.update_or_create(
+            token=s.validated_data["token"],
+            defaults={"recipient_id": self.ctx.membership_id, "platform": s.validated_data["platform"]},
+        )
+        return Response({"status": "registered"}, status=201)
+
+
+class DeviceRemoveView(_Mine):
+    def post(self, request):
+        from .models import DeviceToken
+
+        token = str(request.data.get("token", ""))
+        removed, _ = DeviceToken.objects.filter(token=token, recipient_id=self.ctx.membership_id).delete()
+        return Response({"removed": removed})

@@ -45,6 +45,25 @@ function problem(status: number, code: string, detail: string) {
   return json(status, { type: "about:blank", title: detail, status, code, detail, request_id: "" });
 }
 
+function isJson(res: Response) {
+  const t = res.headers.get("content-type") ?? "";
+  return res.status === 204 || t === "" || t.includes("json");
+}
+
+/** Headers a file download may carry through to the browser; everything else from the backend is dropped. */
+const PASSTHROUGH = ["content-type", "content-disposition", "content-length", "cache-control", "x-content-type-options", "content-security-policy"];
+
+function passthrough(res: Response, cookies: [string, string][]) {
+  const headers = new Headers();
+  for (const h of PASSTHROUGH) {
+    const v = res.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  if (!headers.has("x-content-type-options")) headers.set("x-content-type-options", "nosniff");
+  for (const [k, v] of cookies) headers.append(k, v);
+  return new Response(res.body, { status: res.status, headers });
+}
+
 export function createBffHandler(cfg: BffConfig) {
   const AT = `${cfg.cookiePrefix}_at`;
   const RT = `${cfg.cookiePrefix}_rt`;
@@ -57,9 +76,16 @@ export function createBffHandler(cfg: BffConfig) {
   ];
   const clearAll: [string, string][] = [AT, RT, MFA].map((n) => ["Set-Cookie", cookie(n, "", 0, cfg.secureCookies)]);
 
-  async function call(method: string, path: string, req: Request, body: string | undefined, access?: string) {
+  async function call(
+    method: string,
+    path: string,
+    req: Request,
+    body: string | ArrayBuffer | undefined,
+    access?: string,
+    contentType = "application/json",
+  ) {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (body !== undefined) headers["Content-Type"] = contentType;
     if (access) headers.Authorization = `Bearer ${access}`;
     for (const h of ["x-campus-id", "accept-language", "x-request-id"]) {
       const v = req.headers.get(h);
@@ -90,11 +116,15 @@ export function createBffHandler(cfg: BffConfig) {
         return problem(403, "CSRF_REJECTED", "Cross-site request rejected");
       }
     }
-    const body = SAFE.has(method) ? undefined : await req.text();
+    // File uploads (multipart) are forwarded byte for byte with their boundary; everything else is JSON text.
+    const reqType = req.headers.get("content-type") ?? "";
+    const multipart = reqType.toLowerCase().startsWith("multipart/form-data");
+    const body = SAFE.has(method) ? undefined : multipart ? await req.arrayBuffer() : await req.text();
+    const bodyType = multipart ? reqType : "application/json";
 
     // --- auth flows: tokens are captured here and turned into cookies -------------------------
     if (subPath === "auth/login" || subPath === "auth/mfa/verify") {
-      let payload = body ?? "{}";
+      let payload = typeof body === "string" ? body : "{}"; // auth flows are JSON only
       if (subPath === "auth/mfa/verify") {
         const parsed = JSON.parse(payload || "{}");
         parsed.mfa_token = readCookie(req, MFA);
@@ -119,7 +149,7 @@ export function createBffHandler(cfg: BffConfig) {
     const path = target + (url.search || "");
 
     if (cfg.publicPaths?.some((p) => (typeof p === "string" ? p === subPath : p.test(subPath)))) {
-      const res = await call(method, path, req, body);
+      const res = await call(method, path, req, body, undefined, bodyType);
       const text = await res.text();
       return json(res.status, text ? JSON.parse(text) : null);
     }
@@ -131,14 +161,16 @@ export function createBffHandler(cfg: BffConfig) {
       if (!newTokens) return json(401, { code: "AUTH_REQUIRED", status: 401, detail: "Sign in required" }, clearAll);
       access = newTokens.access_token;
     }
-    let res = await call(method, path, req, body, access);
+    let res = await call(method, path, req, body, access, bodyType);
+    if (!isJson(res) && res.status !== 401) return passthrough(res, newTokens ? setTokens(newTokens) : []);
     let text = await res.text();
     // MFA_REQUIRED is a 401 for a *valid* session that lacks a second factor: never refresh or sign out.
     const isMfaRequired = (t: string) => t.includes('"MFA_REQUIRED"');
     if (res.status === 401 && !newTokens && !isMfaRequired(text)) {
       newTokens = await refresh(req);
       if (newTokens) {
-        res = await call(method, path, req, body, newTokens.access_token);
+        res = await call(method, path, req, body, newTokens.access_token, bodyType);
+        if (!isJson(res) && res.status !== 401) return passthrough(res, setTokens(newTokens));
         text = await res.text();
       }
     }

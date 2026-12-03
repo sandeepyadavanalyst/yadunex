@@ -203,8 +203,12 @@ def usage_report(tenant_id) -> list[dict]:
     ]:
         f = feats[code]
         used = stock.get(code, metered.get(code, 0)) if f.kind in ("limit", "metered") else None
-        if code in ("limit:storage_gb", "rate:api_requests_per_min"):
-            used = None  # measured by later phases (files, gateway metrics)
+        if code == "limit:storage_gb":
+            from yadunex.platform_core.files.services import GB, storage_used
+
+            used = round(storage_used(tenant_id) / GB, 2)
+        elif code == "rate:api_requests_per_min":
+            used = None  # measured by gateway metrics (later phase)
         rows.append(
             {
                 "feature": code,

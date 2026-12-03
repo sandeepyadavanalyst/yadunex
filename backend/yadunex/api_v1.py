@@ -13,6 +13,7 @@ from yadunex.modules.timetable import api as timetable_api
 from yadunex.platform_core.audit.api import AuditLogViewSet
 from yadunex.platform_core.billing import api as billing_api
 from yadunex.platform_core.configuration import api as config_api
+from yadunex.platform_core.files import api as files_api
 from yadunex.platform_core.identity import api as identity_api
 from yadunex.platform_core.modules import api as modules_api
 from yadunex.platform_core.notify import api as notify_api
@@ -63,7 +64,12 @@ urlpatterns = [
     path("me/profile", identity_api.ProfileView.as_view()),
     path("me/notifications", notify_api.NotificationListView.as_view()),
     path("me/notifications:read", notify_api.NotificationReadView.as_view()),
+    path("me/devices", notify_api.DeviceView.as_view()),
+    path("me/devices:remove", notify_api.DeviceRemoveView.as_view()),
     path("search", search_api.SearchView.as_view()),
+    path("files", files_api.FileUploadView.as_view()),
+    path("files/<uuid:pk>", files_api.FileDetailView.as_view()),
+    path("files/<uuid:pk>/content", files_api.FileContentView.as_view()),
     path("me/context", identity_api.MeContextView.as_view()),
     path("me/sessions", identity_api.SessionsView.as_view()),
     path("me/sessions/<uuid:pk>:revoke", identity_api.RevokeSessionView.as_view()),
