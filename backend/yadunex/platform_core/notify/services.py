@@ -156,7 +156,6 @@ def deliver(people, channels, *, kind, subject, body, link="", source=None) -> d
     from django.conf import settings
 
     from yadunex.platform_core.billing import entitlements
-    from yadunex.platform_core.common.mail import send_mail_detached
 
     from . import providers
     from .models import Delivery
@@ -172,26 +171,33 @@ def deliver(people, channels, *, kind, subject, body, link="", source=None) -> d
             n = sum(1 for _, a in rows if a)
             if n:
                 entitlements.consume(METERS[ch], n)
-    # 2. Log every attempt; hand messages to providers once the business transaction commits.
+    # 2. Log every attempt (one bulk insert), then hand the whole batch to ONE background worker after commit:
+    #    an announcement to 20,000 people must not mean 20,000 threads or minutes of provider calls in a request.
+    ctx = require_current()
     report: dict[str, dict[str, int]] = {}
-    full_link = f"{settings.YX_PUBLIC_APP_URL}{link}" if link else ""
+    rows_out: list = []
+    jobs: list[tuple[str, object, str]] = []  # (channel, delivery id, address)
     for ch, rows in plan.items():
         sent = missing = 0
+        provider = "email" if ch == "email" else (providers.sms().name if ch == "sms" else providers.push().name)
         for person, address in rows:
             if not address:
-                Delivery.objects.create(
-                    recipient=person,
-                    channel=ch,
-                    status=Delivery.Status.NO_ADDRESS,
-                    kind=kind,
-                    source_type=source_type,
-                    source_id=source_id,
+                rows_out.append(
+                    Delivery(
+                        tenant_id=ctx.tenant_id,
+                        recipient=person,
+                        channel=ch,
+                        status=Delivery.Status.NO_ADDRESS,
+                        kind=kind,
+                        source_type=source_type,
+                        source_id=source_id,
+                    )
                 )
                 missing += 1
                 continue
-            addresses = address if isinstance(address, list) else [address]
-            for addr in addresses:
-                d = Delivery.objects.create(
+            for addr in address if isinstance(address, list) else [address]:
+                d = Delivery(
+                    tenant_id=ctx.tenant_id,
                     recipient=person,
                     channel=ch,
                     address=addr[:254],
@@ -199,37 +205,78 @@ def deliver(people, channels, *, kind, subject, body, link="", source=None) -> d
                     kind=kind,
                     source_type=source_type,
                     source_id=source_id,
-                    provider="email"
-                    if ch == "email"
-                    else (providers.sms().name if ch == "sms" else providers.push().name),
+                    provider=provider,
                 )
-                _dispatch(ch, d.id, addr, subject, body, full_link, send_mail_detached)
+                rows_out.append(d)
+                jobs.append((ch, d.id, addr))
             sent += 1
         report[ch] = {"sent": sent, "no_address": missing}
+    Delivery.objects.bulk_create(rows_out, batch_size=1000)
+    if jobs:
+        full_link = f"{settings.YX_PUBLIC_APP_URL}{link}" if link else ""
+        tenant_id = ctx.tenant_id
+        transaction.on_commit(lambda: _start(lambda: _send_batch(tenant_id, jobs, subject, body, full_link)))
     return report
 
 
-def _dispatch(channel, delivery_id, address, subject, body, full_link, send_mail_detached):
+def _start(work) -> None:
+    """Run delivery off the request thread (same switch as account mail; synchronous in unit tests)."""
+    import threading
+
+    from django.conf import settings
+
+    if getattr(settings, "YX_MAIL_DETACHED", True):
+        threading.Thread(target=work, name="yx-deliver", daemon=True).start()
+    else:
+        work()
+
+
+def _send_batch(tenant_id, jobs, subject, body, full_link) -> None:
+    """Deliver one batch. Runs in its own thread with its own DB connection, inside the tenant's context so the
+    delivery log updates respect RLS. A failing recipient never stops the rest."""
+    import logging
+    import threading
+
+    from django.core.mail import EmailMessage, get_connection
+    from django.db import connection
+
+    from yadunex.platform_core.common.context import tenant_context
+
     from . import providers
     from .models import Delivery
 
+    log = logging.getLogger("yadunex.notify")
     text = f"{body}\n\n{full_link}".strip() if full_link else body
-
-    def send():
-        try:
-            if channel == "email":
-                send_mail_detached(subject=subject, message=text, from_email=None, recipient_list=[address])
-                return
-            ref = (
-                providers.sms().send(address, f"{subject}: {text}"[:SMS_MAX])
-                if channel == "sms"
-                else providers.push().send(address, subject, body[:200], {"link": full_link})
-            )
-            Delivery.objects.filter(id=delivery_id).update(provider_ref=str(ref)[:128])
-        except Exception as e:  # noqa: BLE001 - one failed recipient must not stop the batch
-            Delivery.objects.filter(id=delivery_id).update(status=Delivery.Status.FAILED, error=str(e)[:300])
-
-    transaction.on_commit(send)
+    try:
+        with tenant_context(tenant_id):
+            emails = [(d_id, addr) for ch, d_id, addr in jobs if ch == "email"]
+            if emails:
+                try:
+                    with get_connection() as conn:  # one SMTP session for the whole batch
+                        conn.send_messages([EmailMessage(subject=subject, body=text, to=[addr]) for _, addr in emails])
+                except Exception as e:  # noqa: BLE001
+                    Delivery.objects.filter(id__in=[d for d, _ in emails]).update(
+                        status=Delivery.Status.FAILED, error=str(e)[:300]
+                    )
+            sms = providers.sms() if any(ch == "sms" for ch, _, _ in jobs) else None
+            push = providers.push() if any(ch == "push" for ch, _, _ in jobs) else None
+            for ch, d_id, addr in jobs:
+                if ch == "email":
+                    continue
+                try:
+                    ref = (
+                        sms.send(addr, f"{subject}: {text}"[:SMS_MAX])
+                        if ch == "sms"
+                        else push.send(addr, subject, body[:200], {"link": full_link})
+                    )
+                    Delivery.objects.filter(id=d_id).update(provider_ref=str(ref)[:128])
+                except Exception as e:  # noqa: BLE001 - one failed recipient must not stop the batch
+                    Delivery.objects.filter(id=d_id).update(status=Delivery.Status.FAILED, error=str(e)[:300])
+    except Exception:  # noqa: BLE001
+        log.exception("delivery batch failed")
+    finally:
+        if threading.current_thread() is not threading.main_thread():
+            connection.close()  # a worker thread's connection is its own; don't leak it
 
 
 def mask(address: str) -> str:

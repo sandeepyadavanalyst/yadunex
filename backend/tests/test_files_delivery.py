@@ -211,3 +211,50 @@ def test_masking():
 
 def test_files_api_needs_a_member(world):
     assert APIClient().post("/api/v1/files", {}, format="multipart").status_code == 401
+
+
+class _FailingSms:
+    name = "failing"
+
+    def send(self, phone, text):
+        raise RuntimeError("gateway down")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_batch_uses_one_worker_and_records_failures_under_rls(world, settings, monkeypatch):
+    """Large sends must not spawn a thread per recipient; the worker updates the log inside the tenant context."""
+    import threading
+
+    from yadunex.platform_core.notify import providers
+    from yadunex.platform_core.notify import services as notify
+    from yadunex.platform_core.notify.models import Delivery
+    from yadunex.platform_core.tenancy.models import PersonProfile
+
+    p = people_setup(world.a, world.a_admin)
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        PersonProfile.objects.filter(id=p["guardian"].person_profile_id).update(phone="+919876543210")
+        guardian = PersonProfile.objects.get(id=p["guardian"].person_profile_id)
+        others = [PersonProfile.objects.create(first_name=f"P{i}", email=f"p{i}@x.test") for i in range(30)]
+    settings.YX_MAIL_DETACHED = True
+    monkeypatch.setattr(providers, "sms", lambda: _FailingSms())
+    workers = []
+    real_thread = threading.Thread
+
+    def spy(*args, **kwargs):
+        t = real_thread(*args, **kwargs)
+        if kwargs.get("name") == "yx-deliver":
+            workers.append(t)
+        return t
+
+    monkeypatch.setattr(threading, "Thread", spy)
+    with tenant_context(world.a.id, user_id=world.a_admin.id):
+        report = notify.deliver([guardian, *others], ["email", "sms"], kind="t", subject="S", body="B")
+    assert report["email"]["sent"] == 31
+    assert len(workers) == 1  # one worker for 31 emails + 1 SMS, not one thread each
+    workers[0].join(timeout=10)
+    with tenant_context(world.a.id):
+        failed = Delivery.objects.get(channel="sms", address__startswith="+")
+        assert failed.status == "failed" and "gateway down" in failed.error
+        assert Delivery.objects.filter(channel="email", status="sent").count() == 31
+    sent_mail = [m for m in mail.outbox if m.subject == "S"]
+    assert len(sent_mail) == 31
