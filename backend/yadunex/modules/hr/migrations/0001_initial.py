@@ -2,8 +2,9 @@
 
 import django.db.models.deletion
 import django.db.models.manager
-import yadunex.platform_core.common.ids
 from django.db import migrations, models
+
+import yadunex.platform_core.common.ids
 
 
 class Migration(migrations.Migration):

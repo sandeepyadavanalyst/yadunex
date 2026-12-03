@@ -7,9 +7,12 @@ from rest_framework.routers import SimpleRouter
 from yadunex.modules.academics import api as academics_api
 from yadunex.modules.admissions import api as admissions_api
 from yadunex.modules.attendance import api as attendance_api
+from yadunex.modules.comms import api as comms_api
 from yadunex.modules.department import api as department_api
+from yadunex.modules.documents import api as documents_api
 from yadunex.modules.faculty import api as faculty_api
 from yadunex.modules.hr import api as hr_api
+from yadunex.modules.lms import api as lms_api
 from yadunex.modules.students import api as students_api
 from yadunex.modules.timetable import api as timetable_api
 from yadunex.platform_core.audit.api import AuditLogViewSet
@@ -128,6 +131,16 @@ urlpatterns = [
     re_path(r"^students/imports:(?P<mode>preview|commit)$", students_api.ImportView.as_view()),
     path("students/me", students_api.MyStudentsView.as_view()),
     path("students/stats", students_api.StudentStatsView.as_view()),
+    path("comms/announcements", comms_api.AnnouncementsView.as_view()),
+    path("comms/announcements:preview", comms_api.PreviewView.as_view()),
+    path("comms/announcements/<uuid:pk>", comms_api.AnnouncementDetailView.as_view()),
+    path("documents", documents_api.DocumentsView.as_view()),
+    path("documents/<uuid:pk>:archive", documents_api.DocumentArchiveView.as_view()),
+    path("lms/courses", lms_api.CoursesView.as_view()),
+    path("lms/offerings/<uuid:pk>/items", lms_api.ItemsView.as_view()),
+    path("lms/offerings/<uuid:pk>/progress", lms_api.ProgressView.as_view()),
+    path("lms/items/<uuid:pk>", lms_api.ItemView.as_view()),
+    path("lms/items/<uuid:pk>:complete", lms_api.CompleteView.as_view()),
     path("leave/types", hr_api.LeaveTypesView.as_view()),
     path("leave/balances", hr_api.BalancesView.as_view()),
     path("leave/requests", hr_api.LeaveRequestsView.as_view()),

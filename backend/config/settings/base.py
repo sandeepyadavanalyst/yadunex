@@ -40,6 +40,9 @@ INSTALLED_APPS = [
     "yadunex.modules.faculty",
     "yadunex.modules.attendance",
     "yadunex.modules.hr",
+    "yadunex.modules.comms",
+    "yadunex.modules.documents",
+    "yadunex.modules.lms",
 ]
 
 MIDDLEWARE = [

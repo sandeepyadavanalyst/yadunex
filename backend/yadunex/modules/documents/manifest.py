@@ -1,0 +1,20 @@
+from yadunex.platform_core.common.modules import SOFT, ModuleManifest, NavItem, Perm
+
+STAFF = ("director", "coordinator", "campus_admin", "finance_manager", "exam_controller", "faculty")
+
+MANIFEST = ModuleManifest(
+    code="documents",
+    name="Document Management",
+    tier="core",
+    depends_on={"students": SOFT, "academics": SOFT},
+    permissions=(
+        Perm("documents.document.view", "View staff documents", default_roles=STAFF),
+        Perm(
+            "documents.document.create",
+            "Publish documents",
+            default_roles=("director", "coordinator", "campus_admin", "faculty"),
+        ),
+        Perm("documents.document.delete", "Archive documents", default_roles=("director", "campus_admin")),
+    ),
+    nav=(NavItem("documents", "Documents", "/documents", "documents.document.view", "file"),),
+)

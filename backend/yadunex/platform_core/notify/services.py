@@ -15,14 +15,18 @@ _SAFE_LINK = re.compile(r"^/[A-Za-z0-9/_\-?=&.%]*$")
 MAX_RECIPIENTS = 200
 
 
-def notify(recipient_ids, *, kind, title, body="", link="", level=Notification.Level.INFO, source=None) -> int:
-    """Create one notification per recipient (membership ids). `link` must be an app-relative path."""
+def notify(
+    recipient_ids, *, kind, title, body="", link="", level=Notification.Level.INFO, source=None, limit=MAX_RECIPIENTS
+) -> int:
+    """Create one notification per recipient (membership ids). `link` must be an app-relative path. `limit` guards
+    against accidental fan-out; callers that address large audiences on purpose (announcements) raise it."""
     if link and (not _SAFE_LINK.match(link) or link.startswith("//")):
         raise ValueError("Notification links must be app-relative paths")
-    require_current()
+    ctx = require_current()
     source_type, source_id = source or ("", None)
     rows = [
         Notification(
+            tenant_id=ctx.tenant_id,
             recipient_id=rid,
             kind=kind,
             level=level,
@@ -32,10 +36,9 @@ def notify(recipient_ids, *, kind, title, body="", link="", level=Notification.L
             source_type=source_type,
             source_id=source_id,
         )
-        for rid in dict.fromkeys(str(r) for r in recipient_ids if r)
-    ][:MAX_RECIPIENTS]
-    for n in rows:  # save() stamps the tenant from the context
-        n.save()
+        for rid in list(dict.fromkeys(str(r) for r in recipient_ids if r))[:limit]
+    ]
+    Notification.objects.bulk_create(rows, batch_size=1000)
     return len(rows)
 
 

@@ -177,6 +177,16 @@ COMMANDS = {
 }
 # Endpoints without object ids: covered by dedicated tests (named here for the coverage meta-test).
 NON_ID_ENDPOINTS = {
+    "comms/announcements": "tests/test_comms_docs_lms.py::test_announcements_are_tenant_and_recipient_scoped",
+    "comms/announcements:preview": "tests/test_comms_docs_lms.py::test_announcements_are_tenant_and_recipient_scoped",
+    "comms/announcements/<uuid:pk>": "tests/test_comms_docs_lms.py::test_announcements_are_tenant_and_recipient_scoped",
+    "documents": "tests/test_comms_docs_lms.py::test_documents_reach_staff_or_everyone_in_scope",
+    "documents/<uuid:pk>:archive": "tests/test_comms_docs_lms.py::test_documents_reach_staff_or_everyone_in_scope",
+    "lms/courses": "tests/test_comms_docs_lms.py::test_lms_is_scoped_to_the_section_and_tenant",
+    "lms/offerings/<uuid:pk>/items": "tests/test_comms_docs_lms.py::test_lms_is_scoped_to_the_section_and_tenant",
+    "lms/offerings/<uuid:pk>/progress": "tests/test_comms_docs_lms.py::test_lms_is_scoped_to_the_section_and_tenant",
+    "lms/items/<uuid:pk>": "tests/test_comms_docs_lms.py::test_lms_is_scoped_to_the_section_and_tenant",
+    "lms/items/<uuid:pk>:complete": "tests/test_comms_docs_lms.py::test_lms_is_scoped_to_the_section_and_tenant",
     "leave/types": "tests/test_leave_hr.py::test_separation_of_duties_and_scope",
     "leave/balances": "tests/test_leave_hr.py::test_separation_of_duties_and_scope",
     "leave/requests": "tests/test_leave_hr.py::test_separation_of_duties_and_scope",
