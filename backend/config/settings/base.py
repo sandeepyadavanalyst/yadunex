@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "yadunex.platform_core.numbering",
     "yadunex.platform_core.notify",
     "yadunex.platform_core.search",
+    "yadunex.platform_core.files",
     # Business modules (each replaces its catalog placeholder with a full manifest)
     "yadunex.modules.department",
     "yadunex.modules.academics",
@@ -37,6 +38,11 @@ INSTALLED_APPS = [
     "yadunex.modules.students",
     "yadunex.modules.admissions",
     "yadunex.modules.faculty",
+    "yadunex.modules.attendance",
+    "yadunex.modules.hr",
+    "yadunex.modules.comms",
+    "yadunex.modules.documents",
+    "yadunex.modules.lms",
 ]
 
 MIDDLEWARE = [
@@ -149,6 +155,18 @@ USE_I18N = True
 USE_TZ = True
 
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+YX_NOTIFY = {
+    "SMS_PROVIDER": env("YX_SMS_PROVIDER", "yadunex.platform_core.notify.providers.LogSmsProvider"),
+    "PUSH_PROVIDER": env("YX_PUSH_PROVIDER", "yadunex.platform_core.notify.providers.LogPushProvider"),
+}
+
+YX_FILES = {
+    "BACKEND": env("YX_FILES_BACKEND", "local"),
+    "LOCAL_ROOT": env("YX_FILES_ROOT", str(BASE_DIR / "var" / "files")),
+    # Per-purpose upload caps (bytes). A purpose not listed here can't be uploaded.
+    "MAX_BYTES": {"document": 25 * 1024**2, "lms": 50 * 1024**2, "attachment": 10 * 1024**2},
+}
+
 # Account-sensitive mail (password reset) is sent off the request thread; see common/mail.py.
 YX_MAIL_DETACHED = True
 DEFAULT_FROM_EMAIL = env("YX_DEFAULT_FROM_EMAIL", "no-reply@yadunex.app")

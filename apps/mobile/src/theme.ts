@@ -11,6 +11,8 @@ export const colors = {
   dangerSoft: "#fee2e2",
   infoSoft: "#e0f2fe",
   info: "#0369a1",
+  success: "#15803d",
+  warning: "#b45309",
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };

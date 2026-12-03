@@ -17,3 +17,6 @@ next-env.d.ts
 # Expo
 .expo/
 apps/mobile/dist/
+
+# Local Redis snapshots
+dump.rdb

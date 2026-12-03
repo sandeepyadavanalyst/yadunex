@@ -149,7 +149,7 @@ What is built, where it lives, and what is still open. Checked against the front
 ### 9.7 Not built yet
 | Item | Why | Plan |
 |---|---|---|
-| File management (upload, preview, download) | Needs the core `files` service (object storage, virus scanning, signed URLs) | Next core-service slice |
+| File management | Built in Phase 6: uploads checked by content, storage quota, owner-decided access, safe downloads through the BFF. Still open: S3 backend, malware scanning, inline previews beyond images/PDF | Phase 6 follow-ups |
 | Reports with PDF/Excel export | CSV export and print-to-PDF (print stylesheet hides the chrome) exist; a server-side report engine does not | Reports module (roadmap P8) |
 | Real-time notifications | The bell polls; push and SSE wait for the notify delivery worker | With the comms module |
 | Density preference (compact tables) | The preference is stored; the UI doesn't use it yet | Follow-up |

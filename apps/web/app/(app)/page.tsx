@@ -1,6 +1,6 @@
 "use client";
 
-import type { AppNotification, ApplicationRow, AuditEntry, Page, StudentDetail, Transfer } from "@yadunex/api-client";
+import type { AppNotification, ApplicationRow, AuditEntry, MyClass, Page, StudentDetail, Transfer } from "@yadunex/api-client";
 import { Badge, BarList, Card, ColumnChart, EmptyState, PageHeader, Skeleton, StatCard } from "@yadunex/ui";
 import { Bell, CheckCircle2, ClipboardCheck, GraduationCap, Inbox, Users } from "lucide-react";
 import Link from "next/link";
@@ -65,6 +65,10 @@ export default function Dashboard() {
     [],
   );
 
+  const registers = useLoad(
+    () => (me.modules?.attendance?.enabled && can("attendance.record.create") ? api.get<{ data: MyClass[] }>("/attendance/my-classes") : none(null)),
+    [],
+  );
   const pendingTransfers = transfers.data?.data ?? [];
   const pendingApps = applications.data?.data ?? [];
   const pendingTotal = (transfers.data?.page?.total ?? pendingTransfers.length) + (applications.data?.page?.total ?? pendingApps.length);
@@ -107,6 +111,16 @@ export default function Dashboard() {
             renderLink={link}
           />
         ) : null}
+        {registers.data && registers.data.data.length ? (
+          <StatCard
+            label="Registers to take today"
+            icon={<ClipboardCheck aria-hidden size={18} />}
+            value={registers.data.data.filter((r) => !r.taken).length}
+            hint={`${registers.data.data.filter((r) => r.taken).length} of ${registers.data.data.length} done`}
+            href="/attendance"
+            renderLink={link}
+          />
+        ) : null}
         {teaching.data ? (
           <StatCard label="Classes you teach" icon={<GraduationCap aria-hidden size={18} />} value={teaching.data.data.length} href="/timetable" renderLink={link} />
         ) : null}
@@ -129,6 +143,11 @@ export default function Dashboard() {
                     {s.profile.display_name}
                   </Link>
                   <p className="text-sm text-text-muted">{s.current ? `${s.current.section} · roll ${s.current.roll_no} · ${s.current.academic_year}` : "Not enrolled"}</p>
+                  {me.modules?.attendance?.enabled ? (
+                    <Link className="mt-1 inline-block text-sm text-brand hover:underline" href={`/attendance/students/${s.id}`}>
+                      Attendance
+                    </Link>
+                  ) : null}
                 </li>
               ))}
             </ul>

@@ -177,6 +177,7 @@ export function ColumnChart({
   height = 180,
   empty = "No data yet.",
   actions,
+  max: fixedMax,
 }: {
   title: string;
   description?: string;
@@ -185,8 +186,10 @@ export function ColumnChart({
   height?: number;
   empty?: ReactNode;
   actions?: ReactNode;
+  /** Fixed top of the axis (e.g. 100 for percentages) instead of a rounded data maximum. */
+  max?: number;
 }) {
-  const max = niceMax(Math.max(0, ...data.map((d) => d.value)));
+  const max = fixedMax ?? niceMax(Math.max(0, ...data.map((d) => d.value)));
   const ticks = [0, max / 2, max];
   const best = data.reduce((m, d) => Math.max(m, d.value), 0);
   return (

@@ -112,3 +112,16 @@ def can_see_guardian(authz, code: str, membership_id, guardian: Guardian) -> boo
             "student__current_enrollment__section__program_level__program__org_unit"
         )
     )
+
+
+def my_students(membership_id):
+    """Students the member acts for: themselves (a student login) and the children they're linked to as guardian."""
+    if not membership_id:
+        return Student.objects.none()
+    return (
+        Student.objects.filter(
+            Q(membership_id=membership_id) | Q(guardian_links__guardian__membership_id=membership_id)
+        )
+        .exclude(status__in=Student.INACTIVE)
+        .distinct()
+    )

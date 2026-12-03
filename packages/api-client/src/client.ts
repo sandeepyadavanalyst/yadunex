@@ -66,7 +66,26 @@ export function createClient(opts: ClientOptions) {
     }
     return data as T;
   }
+  /** Multipart upload through the BFF (the BFF forwards the bytes unchanged). */
+  async function upload<T>(path: string, file: File | Blob, fields: Record<string, string> = {}): Promise<T> {
+    const form = new FormData();
+    form.append("file", file);
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    const res = await fetch(`${opts.basePath}${path}`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/json", "X-YX-Requested": "1", ...(opts.headers?.() ?? {}) },
+      body: form,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 401) opts.onUnauthorized?.();
+      throw new ApiError(toProblem(res.status, res.statusText, data));
+    }
+    return data as T;
+  }
   return {
+    upload,
     get: <T>(path: string, query?: Query) => request<T>("GET", path, undefined, query),
     post: <T>(path: string, body: unknown = {}) => request<T>("POST", path, body),
     patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
