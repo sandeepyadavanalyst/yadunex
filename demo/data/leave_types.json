@@ -1,0 +1,5 @@
+[
+{"id": "lt-cl", "name": "Casual leave", "days": 12},
+{"id": "lt-sl", "name": "Sick leave", "days": 10},
+{"id": "lt-el", "name": "Earned leave", "days": 15}
+]

@@ -1,0 +1,8 @@
+[
+{"id": "lv-1", "staff_id": "stf-2", "type_id": "lt-cl", "from": "2026-12-10", "to": "2026-12-11", "days": 2, "reason": "Family function", "status": "pending", "applied": "2026-12-01"},
+{"id": "lv-2", "staff_id": "stf-4", "type_id": "lt-sl", "from": "2026-11-24", "to": "2026-11-25", "days": 2, "reason": "Fever", "status": "approved", "applied": "2026-11-24"},
+{"id": "lv-3", "staff_id": "stf-5", "type_id": "lt-el", "from": "2026-12-22", "to": "2026-12-31", "days": 8, "reason": "Winter travel", "status": "pending", "applied": "2026-11-28"},
+{"id": "lv-4", "staff_id": "stf-3", "type_id": "lt-cl", "from": "2026-11-14", "to": "2026-11-14", "days": 1, "reason": "Personal work", "status": "approved", "applied": "2026-11-12"},
+{"id": "lv-5", "staff_id": "stf-2", "type_id": "lt-sl", "from": "2026-10-06", "to": "2026-10-07", "days": 2, "reason": "Viral infection", "status": "approved", "applied": "2026-10-06"},
+{"id": "lv-6", "staff_id": "stf-6", "type_id": "lt-cl", "from": "2026-11-03", "to": "2026-11-03", "days": 1, "reason": "Bank work", "status": "rejected", "applied": "2026-11-01"}
+]

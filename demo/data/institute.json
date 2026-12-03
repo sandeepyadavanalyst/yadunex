@@ -1,0 +1,20 @@
+{
+  "id": "inst-1",
+  "name": "Sunrise Academy",
+  "short": "SA",
+  "academic_year": "2026–27",
+  "campuses": [
+    {
+      "id": "cmp-north",
+      "name": "North Campus",
+      "city": "Pune"
+    },
+    {
+      "id": "cmp-lake",
+      "name": "Lakeside Campus",
+      "city": "Pune"
+    }
+  ],
+  "attendance_threshold": 75,
+  "today": "2026-12-03"
+}

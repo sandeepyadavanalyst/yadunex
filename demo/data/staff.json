@@ -1,0 +1,9 @@
+[
+{"id": "stf-1", "name": "Priya Raman", "role": "Institute admin", "campus_id": null, "email": "priya.raman@sunrise.example"},
+{"id": "stf-2", "name": "Vikram Sethi", "role": "Teacher", "campus_id": "cmp-north", "email": "vikram.sethi@sunrise.example"},
+{"id": "stf-3", "name": "Anjali Deshpande", "role": "Teacher", "campus_id": "cmp-north", "email": "anjali.d@sunrise.example"},
+{"id": "stf-4", "name": "Rahul Bhatt", "role": "Teacher", "campus_id": "cmp-lake", "email": "rahul.bhatt@sunrise.example"},
+{"id": "stf-5", "name": "Sneha Kulkarni", "role": "Teacher", "campus_id": "cmp-lake", "email": "sneha.k@sunrise.example"},
+{"id": "stf-6", "name": "Imran Qureshi", "role": "Campus admin", "campus_id": "cmp-lake", "email": "imran.q@sunrise.example"},
+{"id": "stf-7", "name": "Lata Gokhale", "role": "Accountant", "campus_id": null, "email": "lata.g@sunrise.example"}
+]

@@ -1,0 +1,5 @@
+[
+{"id": "usr-admin", "name": "Priya Raman", "persona": "admin", "title": "Institute admin", "staff_id": "stf-1"},
+{"id": "usr-teacher", "name": "Vikram Sethi", "persona": "teacher", "title": "Class teacher, Grade 6 – A and 7 – A", "staff_id": "stf-2"},
+{"id": "usr-guardian", "name": "Kiran Patel", "persona": "guardian", "title": "Guardian of Neil Patel", "guardian_id": "grd-001"}
+]

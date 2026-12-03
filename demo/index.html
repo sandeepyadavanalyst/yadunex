@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YADUNEX demo portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a shipped school ERP, calm and exact; staff and parents get answers, not decoration.
+   IDEA: the school register — every view is a page of the register for one role.
+   PICTURE: the working app itself: shell, live attendance line, the register you can mark.
+   COLOUR and TYPE: YADUNEX tokens — brand blue #1d4ed8 on white, slate ink; Inter 400–700.
+   LAYOUT: sidebar shell above 860px, wrapping top nav below; content capped at 1240px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f8fafc,#0b1220);--surf:light-dark(#fff,#111827);--sunk:light-dark(#f1f5f9,#0b1220);
+--ink:light-dark(#0f172a,#e5e7eb);--mute:light-dark(#475569,#9ca3af);--line:light-dark(#e2e8f0,#2b3646);--line2:light-dark(#cbd5e1,#3f4b5d);
+--brand:light-dark(#1d4ed8,#60a5fa);--brand-ink:light-dark(#fff,#0b1220);--brand-soft:light-dark(#dbeafe,#172554);
+--ok:light-dark(#15803d,#4ade80);--ok-soft:light-dark(#dcfce7,#052e16);--warn:light-dark(#b45309,#fbbf24);--warn-soft:light-dark(#fef3c7,#3b2506);
+--bad:light-dark(#b91c1c,#f87171);--bad-soft:light-dark(#fee2e2,#3f0d0d);--chart:light-dark(#257de0,#338ced);--grid:light-dark(#e2e8f0,#273244)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--brand)}button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.side{background:var(--surf);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh}
+.logo{display:flex;gap:10px;align-items:center;padding:4px 8px;font-weight:700;letter-spacing:.02em}
+.logo b{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--brand);color:var(--brand-ink);font-size:15px}
+.logo small{display:block;font-weight:500;color:var(--mute);font-size:13px;letter-spacing:0}
+nav.menu{display:flex;flex-direction:column;gap:2px}
+nav.menu a{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px}
+nav.menu a:hover{background:var(--sunk)}nav.menu a[aria-current]{background:var(--brand-soft);color:var(--brand);font-weight:600}
+nav.menu svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8}
+.side .foot{margin-top:auto;font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:8px;padding:0 8px}
+.top{display:flex;align-items:center;gap:12px;padding:12px max(3vw,16px);border-bottom:1px solid var(--line);background:var(--surf);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.top .who{margin-right:auto;display:flex;flex-direction:column;line-height:1.3}.who small{color:var(--mute);font-size:13px}
+main{padding:clamp(18px,3vw,36px) max(3vw,16px) 60px;max-width:1240px;width:100%}
+h1{font-size:clamp(26px,3.2vw,34px);line-height:1.1;margin:0 0 6px;text-wrap:balance;font-weight:650}
+h2{font-size:18px;margin:0 0 12px;font-weight:600}
+.lede{color:var(--mute);margin:0 0 22px;max-width:70ch}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));margin-bottom:16px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:18px}
+.kpi small{color:var(--mute);font-size:13px}.kpi strong{display:block;font-size:clamp(26px,3vw,32px);font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.wide{grid-column:1/-1}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line2);background:var(--surf);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--sunk)}.btn.pri{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}.btn.pri:hover{filter:brightness(1.08)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}.btn.ghost{border-color:transparent;background:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input,select,textarea{min-height:44px;border:1px solid var(--line2);border-radius:8px;background:var(--surf);padding:0 12px;font-size:16px}
+textarea{padding:10px 12px;min-height:110px;width:100%;resize:vertical}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--sunk)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.mute{background:var(--sunk);color:var(--mute)}
+.bars{display:flex;flex-direction:column;gap:10px;list-style:none;margin:0;padding:0}
+.bars li{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:14px}
+.bars i{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--chart)}.bars .n{text-align:right}
+.fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.list{list-style:none;margin:0;padding:0}.list li{padding:12px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.list li:last-child{border-bottom:0}.list .grow{flex:1 1 140px}.list a.grow{text-decoration:none;font-weight:500}.list a.grow:hover{text-decoration:underline}.list small{color:var(--mute);display:block;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.seg button{min-height:40px;min-width:44px;border:0;background:var(--surf);cursor:pointer;font-size:14px;font-weight:600;padding:0 10px}
+.seg button+button{border-left:1px solid var(--line2)}
+.seg button[aria-pressed=true][data-v=present]{background:var(--ok-soft);color:var(--ok)}
+.seg button[aria-pressed=true][data-v=absent]{background:var(--bad-soft);color:var(--bad)}
+.seg button[aria-pressed=true][data-v=late]{background:var(--warn-soft);color:var(--warn)}
+.strip{display:flex;gap:3px;flex-wrap:wrap}.strip span{width:18px;height:18px;border-radius:4px;background:var(--ok)}
+.strip span.absent{background:var(--bad)}.strip span.late{background:var(--warn)}
+.bell{position:relative}.bell em{position:absolute;top:4px;right:4px;background:var(--bad);color:#fff;border-radius:99px;font-size:11px;font-style:normal;min-width:18px;padding:0 4px;text-align:center}
+.panel{position:absolute;right:max(3vw,16px);top:64px;width:min(380px,calc(100vw - 32px));z-index:10;box-shadow:0 12px 32px rgb(0 0 0/.18)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;z-index:20;font-size:15px;max-width:calc(100vw - 32px)}
+.note{font-size:13px;color:var(--mute)}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+pre{overflow-x:auto;background:var(--sunk);padding:12px;border-radius:8px;font-size:13px;max-height:320px}
+.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+.load{display:grid;place-items:center;min-height:60vh;color:var(--mute)}
+@media(prefers-reduced-motion:no-preference){.toast{animation:up .2s ease-out}@keyframes up{from{opacity:0;transform:translate(-50%,8px)}}}
+@media(max-width:860px){.shell{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:12px}
+nav.menu{flex-direction:row;flex-wrap:wrap}nav.menu a{min-height:40px;padding:0 10px;font-size:14px}.side .foot{display:none}.top{position:static}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="logo"><b>YX</b><div>YADUNEX<small id="inst">School ERP</small></div></div>
+    <nav class="menu" id="menu" aria-label="Main"></nav>
+    <div class="foot">
+      <span>Demo with invented data. Data is read from the JSON files in <code>data/</code>; your changes stay in this browser.</span>
+      <button class="btn sm" id="reset" type="button">Reset my changes</button>
+    </div>
+  </aside>
+  <div>
+    <header class="top">
+      <div class="who"><strong id="who">Loading…</strong><small id="whoT"></small></div>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px"><span class="note">View as</span>
+        <select id="persona" aria-label="View as"><option value="admin">Institute admin</option><option value="teacher">Teacher</option><option value="guardian">Guardian</option></select></label>
+      <button class="btn ghost bell" id="bell" type="button" aria-label="Notifications" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg><em id="badge" hidden></em></button>
+    </header>
+    <div id="panel" class="card panel" hidden></div>
+    <main id="view"><div class="load" id="loading">Loading the JSON database…</div></main>
+  </div>
+</div>
+<script>
+{
+const FILES=['institute','staff','sections','students','guardians','attendance','leave_types','leave','announcements','documents','courses','lms_progress','users','notifications'];
+const DB={};const LS='yx-demo-ops-v1',LP='yx-demo-persona';
+let ops=[],persona='admin';
+try{ops=JSON.parse(localStorage.getItem(LS)||'[]');persona=localStorage.getItem(LP)||'admin'}catch(e){}
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd=s=>{const[y,m,d]=s.slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const fd=s=>pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+const fdy=s=>pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const pct=(a,b)=>b?Math.round(a/b*1000)/10:0;
+const by=(t,id)=>DB[t].find(x=>x.id===id);
+const ICON={dashboard:'M3 12l9-8 9 8M5 10v10h14V10',students:'M16 20v-2a4 4 0 0 0-8 0v2M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6',take:'M9 11l3 3 8-8M20 12v7H4V5h11',attendance:'M4 4h16v16H4zM4 9h16M9 4v16',leave:'M7 3v3M17 3v3M4 7h16v13H4zM9 14l2 2 4-4',comms:'M4 5h16v11H8l-4 4z',documents:'M6 3h8l4 4v14H6zM14 3v4h4',courses:'M4 6l8-3 8 3-8 3zM8 8v6c2 2 6 2 8 0V8',data:'M4 6c0-2 16-2 16 0v12c0 2-16 2-16 0zM4 6c0 2 16 2 16 0M4 12c0 2 16 2 16 0'};
+const NAV={admin:[['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['take','Take attendance'],['leave','Leave'],['comms','Announcements'],['documents','Documents'],['courses','Courses'],['data','JSON database']],
+teacher:[['dashboard','Dashboard'],['take','Take attendance'],['students','My students'],['attendance','Attendance'],['leave','My leave'],['comms','Announcements'],['documents','Documents'],['courses','Courses'],['data','JSON database']],
+guardian:[['dashboard','Dashboard'],['attendance','Attendance'],['comms','Announcements'],['documents','Documents'],['courses','Courses'],['data','JSON database']]};
+
+function apply(o){
+  if(o.k==='add')DB[o.c].push(o.r);
+  else if(o.k==='put'){const x=by(o.c,o.r.id);if(x)Object.assign(x,o.r)}
+  else if(o.k==='reg'){DB.attendance=DB.attendance.filter(a=>!(a.date===o.date&&a.section_id===o.sec));DB.attendance.push(...o.rows)}
+}
+function commit(o,msg){apply(o);ops.push(o);try{localStorage.setItem(LS,JSON.stringify(ops))}catch(e){}render();toast(msg)}
+let tt;function toast(m){document.querySelector('.toast')?.remove();const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.append(t);clearTimeout(tt);tt=setTimeout(()=>t.remove(),3200)}
+
+// ---- scope helpers (mirror the backend's scoped RBAC in miniature)
+const me=()=>DB.users.find(u=>u.persona===persona);
+const child=()=>{const g=by('guardians',me().guardian_id);return by('students',g.student_ids[0])};
+const mySections=()=>persona==='teacher'?DB.sections.filter(s=>s.class_teacher_id===me().staff_id):persona==='guardian'?[by('sections',child().section_id)]:DB.sections;
+const active=()=>{const ids=new Set(mySections().map(s=>s.id));return DB.students.filter(s=>s.status==='active'&&ids.has(s.section_id))};
+const TODAY=()=>DB.institute.today;
+function rateOf(rows){const p=rows.filter(a=>a.status!=='absent').length;return pct(p,rows.length)}
+function stuRate(id){return rateOf(DB.attendance.filter(a=>a.student_id===id))}
+function audienceOk(a){if(persona!=='guardian')return true;const s=by('sections',child().section_id);return a.audience==='Whole institute'||a.audience===s.name||a.audience===campus(s.campus_id).name}
+const campus=id=>DB.institute.campuses.find(c=>c.id===id)||{name:'All campuses'};
+const daysWith=rows=>[...new Set(rows.map(a=>a.date))].sort();
+
+// ---- views
+const V={};
+V.dashboard=()=>{
+  if(persona==='guardian')return guardianHome();
+  const st=active(),ids=new Set(st.map(s=>s.id));const rows=DB.attendance.filter(a=>ids.has(a.student_id));
+  const days=daysWith(rows);const last=days.at(-1);const lastRows=rows.filter(a=>a.date===last);
+  const low=st.filter(s=>stuRate(s.id)<DB.institute.attendance_threshold);
+  const pend=DB.leave.filter(l=>l.status==='pending'&&(persona==='admin'||l.staff_id===me().staff_id));
+  const todayTaken=mySections().filter(s=>DB.attendance.some(a=>a.date===TODAY()&&a.section_id===s.id));
+  const series=days.map(d=>({d,v:rateOf(rows.filter(a=>a.date===d))}));
+  const secs=mySections().map(s=>({l:s.name,v:rateOf(rows.filter(a=>a.section_id===s.id))}));
+  return `<h1>Attendance is ${rateOf(rows)}% over the last ${days.length} school days</h1>
+  <p class="lede">${persona==='admin'?`${esc(DB.institute.name)}, both campuses`:`Your sections: ${mySections().map(s=>esc(s.name)).join(', ')}`} · ${low.length} student${low.length===1?'':'s'} below the ${DB.institute.attendance_threshold}% threshold.</p>
+  <div class="kpis">
+   <div class="card kpi"><small>Active students</small><strong>${st.length}</strong><span>${mySections().length} sections</span></div>
+   <div class="card kpi"><small>Present on ${fd(last)}</small><strong>${rateOf(lastRows)}%</strong><span>${lastRows.filter(a=>a.status==='absent').length} absent</span></div>
+   <div class="card kpi"><small>Today's registers</small><strong>${todayTaken.length} of ${mySections().length}</strong><span><a href="#take">Take attendance</a></span></div>
+   <div class="card kpi"><small>Leave awaiting decision</small><strong>${pend.length}</strong><span><a href="#leave">Open leave</a></span></div>
+  </div>
+  <div class="grid">
+   <section class="card wide"><h2>Daily attendance, % present or late</h2><div class="fig" id="line" style="min-height:260px"></div></section>
+   <section class="card"><h2>By section</h2><ul class="bars">${secs.map(s=>`<li><span>${esc(s.l)}</span><i style="width:${s.v}%"></i><span class="n">${s.v}%</span></li>`).join('')}</ul></section>
+   <section class="card"><h2>Below ${DB.institute.attendance_threshold}%</h2>${low.length?`<ul class="list">${low.slice(0,6).map(s=>`<li><a class="grow" href="#student-${esc(s.id)}">${esc(s.name)}<small>${esc(by('sections',s.section_id).name)}</small></a><span class="pill bad">${stuRate(s.id)}%</span></li>`).join('')}</ul>`:'<p class="empty">No one is below the threshold.</p>'}</section>
+   <section class="card"><h2>Pending approvals</h2>${pend.length?`<ul class="list">${pend.map(leaveRow).join('')}</ul>`:'<p class="empty">Nothing waiting.</p>'}</section>
+   <section class="card"><h2>Recent announcements</h2><ul class="list">${DB.announcements.slice().sort((a,b)=>b.sent.localeCompare(a.sent)).slice(0,4).map(a=>`<li><a class="grow" href="#comms">${esc(a.title)}<small>${esc(a.audience)} · ${fd(a.sent)}</small></a></li>`).join('')}</ul></section>
+  </div>`};
+V.dashboard.after=()=>{const el=$('#line');if(!el)return;const st=new Set(active().map(s=>s.id));const rows=DB.attendance.filter(a=>st.has(a.student_id));
+  lineChart(el,daysWith(rows).map(d=>({l:fd(d),v:rateOf(rows.filter(a=>a.date===d))})))};
+
+function guardianHome(){const s=child(),sec=by('sections',s.section_id);const rows=DB.attendance.filter(a=>a.student_id===s.id).sort((a,b)=>a.date.localeCompare(b.date));
+  const crs=DB.courses.filter(c=>c.section_id===s.section_id);const due=crs.flatMap(c=>c.items.filter(i=>i.due&&i.due>=TODAY()).map(i=>({...i,course:c.title}))).sort((a,b)=>a.due.localeCompare(b.due));
+  const abs=rows.filter(a=>a.status==='absent');
+  return `<h1>${esc(s.name)} has attended ${rateOf(rows)}% of school days</h1>
+  <p class="lede">${esc(sec.name)}, ${esc(campus(sec.campus_id).name)} · roll ${s.roll} · class teacher ${esc(by('staff',sec.class_teacher_id).name)}</p>
+  <div class="kpis"><div class="card kpi"><small>Days present</small><strong>${rows.length-abs.length} of ${rows.length}</strong><span>last ${rows.length} school days</span></div>
+  <div class="card kpi"><small>Absences</small><strong>${abs.length}</strong><span>${abs.length?'Latest '+fd(abs.at(-1).date):'None'}</span></div>
+  <div class="card kpi"><small>Assignments due</small><strong>${due.length}</strong><span>${due[0]?'Next '+fd(due[0].due):'All clear'}</span></div></div>
+  <div class="grid"><section class="card"><h2>Recent days</h2>${strip(rows)}</section>
+  <section class="card"><h2>Coming up</h2>${due.length?`<ul class="list">${due.map(i=>`<li><span class="grow">${esc(i.title)}<small>${esc(i.course)}</small></span><span class="pill warn">Due ${fd(i.due)}</span></li>`).join('')}</ul>`:'<p class="empty">No assignments due.</p>'}</section>
+  <section class="card wide"><h2>Latest for your family</h2><ul class="list">${DB.announcements.filter(audienceOk).sort((a,b)=>b.sent.localeCompare(a.sent)).slice(0,3).map(a=>`<li><a class="grow" href="#comms">${esc(a.title)}<small>${fd(a.sent)}</small></a></li>`).join('')}</ul></section></div>`}
+
+function strip(rows){return `<div class="strip" role="list">${rows.map(a=>`<span role="listitem" class="${esc(a.status)}" title="${fd(a.date)}: ${esc(a.status)}" aria-label="${fd(a.date)}: ${esc(a.status)}"></span>`).join('')}</div>
+  <p class="note">Green present · amber late · red absent, oldest first.</p>`}
+
+const sstate={q:'',sec:'',sort:'roll',page:0};
+V.students=()=>{if(persona==='guardian')return deny();
+  let st=active().filter(s=>(!sstate.sec||s.section_id===sstate.sec)&&(!sstate.q||(s.name+s.admission_no).toLowerCase().includes(sstate.q.toLowerCase())));
+  const withR=st.map(s=>({s,r:stuRate(s.id),sec:by('sections',s.section_id)}));
+  withR.sort(sstate.sort==='name'?(a,b)=>a.s.name.localeCompare(b.s.name):sstate.sort==='rate'?(a,b)=>a.r-b.r:(a,b)=>a.sec.grade-b.sec.grade||a.sec.name.localeCompare(b.sec.name)||a.s.roll-b.s.roll);
+  const per=25,pages=Math.max(1,Math.ceil(withR.length/per));sstate.page=Math.min(sstate.page,pages-1);const pg=withR.slice(sstate.page*per,sstate.page*per+per);
+  return `<h1>${withR.length} students</h1><p class="lede">Click a row to open the student's record.</p>
+  <div class="row" style="margin-bottom:14px"><input id="sq" type="search" placeholder="Search name or admission no." value="${esc(sstate.q)}" aria-label="Search students" style="flex:1 1 240px">
+  <select id="ssec" aria-label="Section"><option value="">All sections</option>${mySections().map(s=>`<option value="${esc(s.id)}" ${s.id===sstate.sec?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+  <select id="ssort" aria-label="Sort"><option value="roll">Sort: section and roll</option><option value="name" ${sstate.sort==='name'?'selected':''}>Sort: name</option><option value="rate" ${sstate.sort==='rate'?'selected':''}>Sort: lowest attendance</option></select></div>
+  <div class="card" style="padding:6px 12px">${pg.length?`<table class="stack"><thead><tr><th>Name</th><th>Admission no.</th><th>Section</th><th class="n">Roll</th><th class="n">Attendance</th></tr></thead><tbody>
+  ${pg.map(({s,r,sec})=>`<tr class="click" data-go="student-${esc(s.id)}"><td><a href="#student-${esc(s.id)}">${esc(s.name)}</a></td><td>${esc(s.admission_no)}</td><td>${esc(sec.name)}</td><td class="n">${s.roll}</td><td class="n"><span class="pill ${r<75?'bad':r<85?'warn':'ok'}">${r}%</span></td></tr>`).join('')}</tbody></table>`:'<p class="empty">No students match.</p>'}</div>
+  <div class="row" style="margin-top:12px;justify-content:space-between"><span class="note">Page ${sstate.page+1} of ${pages}</span><span class="row"><button class="btn sm" data-pg="-1" ${sstate.page?'':'disabled'}>Previous</button><button class="btn sm" data-pg="1" ${sstate.page<pages-1?'':'disabled'}>Next</button></span></div>`};
+
+V.student=id=>{const s=by('students',id);if(!s||!active().some(x=>x.id===id))return deny();const sec=by('sections',s.section_id),g=by('guardians',s.guardian_id);
+  const rows=DB.attendance.filter(a=>a.student_id===id).sort((a,b)=>a.date.localeCompare(b.date));const abs=rows.filter(a=>a.status==='absent');
+  return `<p><a href="#students">← Students</a></p><h1>${esc(s.name)}</h1><p class="lede">${esc(sec.name)} · roll ${s.roll} · ${esc(s.admission_no)}</p>
+  <div class="grid"><section class="card"><h2>Attendance ${rateOf(rows)}%</h2>${strip(rows)}${abs.length?`<p>Absent on ${abs.map(a=>fd(a.date)).join(', ')}.</p>`:''}</section>
+  <section class="card"><h2>Profile</h2><table><tbody><tr><th>Date of birth</th><td>${fdy(s.dob)}</td></tr><tr><th>Campus</th><td>${esc(campus(sec.campus_id).name)}</td></tr><tr><th>Class teacher</th><td>${esc(by('staff',sec.class_teacher_id).name)}</td></tr><tr><th>Guardian</th><td>${esc(g.name)} (${esc(g.relation)})<br><span class="note">${esc(g.phone)}</span></td></tr></tbody></table></section></div>`};
+
+V.attendance=()=>{if(persona==='guardian'){const s=child();const rows=DB.attendance.filter(a=>a.student_id===s.id).sort((a,b)=>a.date.localeCompare(b.date));
+  return `<h1>${esc(s.name)}: ${rateOf(rows)}% attendance</h1><p class="lede">Marked by the class teacher each morning.</p><div class="card">${strip(rows)}<table class="stack" style="margin-top:12px"><thead><tr><th>Date</th><th>Status</th></tr></thead><tbody>${rows.slice().reverse().map(a=>`<tr><td>${fdy(a.date)}</td><td><span class="pill ${a.status==='absent'?'bad':a.status==='late'?'warn':'ok'}">${esc(a.status)}</span></td></tr>`).join('')}</tbody></table></div>`}
+  const secs=mySections().map(sec=>{const rows=DB.attendance.filter(a=>a.section_id===sec.id);const days=daysWith(rows);const last=days.at(-1);const st=DB.students.filter(s=>s.section_id===sec.id&&s.status==='active');
+    return{sec,n:st.length,last,lastR:last?rateOf(rows.filter(a=>a.date===last)):0,all:rateOf(rows),low:st.filter(s=>stuRate(s.id)<75).length}});
+  return `<h1>Attendance by section</h1><p class="lede">Percentages count present and late. Threshold ${DB.institute.attendance_threshold}%.</p>
+  <div class="card" style="padding:6px 12px"><table class="stack"><thead><tr><th>Section</th><th>Campus</th><th class="n">Students</th><th class="n">Last register</th><th class="n">Overall</th><th class="n">Below threshold</th><th></th></tr></thead><tbody>
+  ${secs.map(x=>`<tr><td>${esc(x.sec.name)}</td><td>${esc(campus(x.sec.campus_id).name)}</td><td class="n">${x.n}</td><td class="n">${x.last?`${x.lastR}% · ${fd(x.last)}`:'—'}</td><td class="n">${x.all}%</td><td class="n">${x.low?`<span class="pill bad">${x.low}</span>`:'0'}</td><td><a href="#take" data-sec="${esc(x.sec.id)}">Register</a></td></tr>`).join('')}</tbody></table></div>`};
+
+const reg={sec:'',date:'',marks:{}};
+V.take=()=>{if(persona==='guardian')return deny();const secs=mySections();if(!secs.some(s=>s.id===reg.sec))reg.sec=secs[0].id;reg.date=reg.date||TODAY();
+  const st=DB.students.filter(s=>s.section_id===reg.sec&&s.status==='active').sort((a,b)=>a.roll-b.roll);
+  const saved=DB.attendance.filter(a=>a.section_id===reg.sec&&a.date===reg.date);
+  if(reg.key!==reg.sec+reg.date){reg.key=reg.sec+reg.date;reg.marks=Object.fromEntries(st.map(s=>[s.id,saved.find(a=>a.student_id===s.id)?.status||'present']))}
+  const cnt=v=>Object.values(reg.marks).filter(x=>x===v).length;
+  return `<h1>Register: ${esc(by('sections',reg.sec).name)}</h1><p class="lede">${saved.length?`Taken for ${fdy(reg.date)}; saving again replaces it.`:`Not yet taken for ${fdy(reg.date)}. Everyone starts as present.`}</p>
+  <div class="row" style="margin-bottom:14px"><select id="rsec" aria-label="Section">${secs.map(s=>`<option value="${esc(s.id)}" ${s.id===reg.sec?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+  <input id="rdate" type="date" value="${esc(reg.date)}" max="${esc(TODAY())}" aria-label="Date"><button class="btn" id="allp" type="button">Mark all present</button></div>
+  <div class="card" style="padding:6px 12px"><ul class="list">${st.map(s=>`<li><span class="grow"><strong>${s.roll}.</strong> ${esc(s.name)}</span><span class="seg" role="group" aria-label="${esc(s.name)}">${['present','absent','late'].map(v=>`<button type="button" data-st="${esc(s.id)}" data-v="${v}" aria-pressed="${reg.marks[s.id]===v}">${v[0].toUpperCase()}<span class="note" style="font-weight:500"> ${v}</span></button>`).join('')}</span></li>`).join('')}</ul></div>
+  <div class="row" style="margin-top:14px;justify-content:space-between"><span>${cnt('present')} present · ${cnt('absent')} absent · ${cnt('late')} late</span><button class="btn pri" id="save" type="button">Save register</button></div>`};
+
+V.leave=()=>{if(persona==='guardian')return deny();const mine=persona==='teacher';const sid=me().staff_id;
+  const list=DB.leave.filter(l=>!mine||l.staff_id===sid).sort((a,b)=>b.applied.localeCompare(a.applied));
+  const used=t=>DB.leave.filter(l=>l.staff_id===sid&&l.type_id===t&&l.status!=='rejected').reduce((s,l)=>s+l.days,0);
+  return `<h1>${mine?'My leave':'Leave requests'}</h1><p class="lede">${mine?'Balances count approved and pending days.':`${list.filter(l=>l.status==='pending').length} pending across the institute.`}</p>
+  ${mine?`<div class="kpis">${DB.leave_types.map(t=>`<div class="card kpi"><small>${esc(t.name)}</small><strong>${t.days-used(t.id)}</strong><span>of ${t.days} days left</span></div>`).join('')}</div>
+  <form class="card" id="lform" style="margin-bottom:16px"><h2>Apply for leave</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))">
+  <label class="f">Type<select name="type" required>${DB.leave_types.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label>
+  <label class="f">From<input name="from" type="date" required min="${esc(TODAY())}"></label><label class="f">To<input name="to" type="date" required min="${esc(TODAY())}"></label>
+  <label class="f wide">Reason<input name="reason" required maxlength="200"></label></div><p id="lerr" class="note" role="alert"></p><button class="btn pri">Submit request</button></form>`:''}
+  <div class="card" style="padding:6px 12px">${list.length?`<ul class="list">${list.map(leaveRow).join('')}</ul>`:'<p class="empty">No leave requests yet.</p>'}</div>`};
+function leaveRow(l){const t=by('leave_types',l.type_id),s=by('staff',l.staff_id);const cls={pending:'warn',approved:'ok',rejected:'bad',cancelled:'mute'}[l.status];
+  const act=l.status==='pending'?(persona==='admin'?`<button class="btn sm" data-dec="approved" data-id="${esc(l.id)}">Approve</button><button class="btn sm" data-dec="rejected" data-id="${esc(l.id)}">Reject</button>`:persona==='teacher'?`<button class="btn sm" data-dec="cancelled" data-id="${esc(l.id)}">Cancel</button>`:''):'';
+  return `<li><span class="grow">${esc(s.name)} · ${esc(t.name)}<small>${fd(l.from)}${l.to!==l.from?' – '+fd(l.to):''} · ${l.days} day${l.days>1?'s':''} · ${esc(l.reason)}</small></span><span class="pill ${cls}">${esc(l.status)}</span>${act}</li>`}
+
+V.comms=()=>{const list=DB.announcements.filter(audienceOk).sort((a,b)=>b.sent.localeCompare(a.sent));const can=persona!=='guardian';
+  const auds=persona==='admin'?['Whole institute',...DB.institute.campuses.map(c=>c.name),...DB.sections.map(s=>s.name)]:mySections().map(s=>s.name);
+  return `<h1>Announcements</h1><p class="lede">${list.length} message${list.length===1?'':'s'}${persona==='guardian'?' for your family':''}.</p>
+  ${can?`<details class="card" style="margin-bottom:16px"><summary style="cursor:pointer;font-weight:600;min-height:28px">New announcement</summary><form id="aform" style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+  <label class="f">Title<input name="title" required maxlength="120"></label><label class="f">Audience<select name="audience">${auds.map(a=>`<option>${esc(a)}</option>`).join('')}</select></label>
+  <label class="f">Message<textarea name="body" required maxlength="2000"></textarea></label>
+  <fieldset class="row" style="border:0;padding:0;margin:0"><legend class="note" style="margin-bottom:6px">Channels</legend>${['inbox','email','sms','push'].map(c=>`<label class="row" style="gap:6px"><input type="checkbox" name="ch" value="${c}" ${c==='inbox'?'checked disabled':''} style="min-height:20px;width:20px">${c}</label>`).join('')}</fieldset>
+  <p class="note">The demo records the announcement in this browser only; nothing is actually sent.</p><div><button class="btn pri">Publish</button></div></form></details>`:''}
+  <div class="card" style="padding:6px 18px"><ul class="list">${list.map(a=>`<li style="display:block"><details><summary style="cursor:pointer"><strong>${esc(a.title)}</strong><small>${esc(a.audience)} · ${esc(by('staff',a.author_id)?.name||'')} · ${fd(a.sent)} ${a.sent.slice(11,16)} · ${a.channels.map(esc).join(', ')}</small></summary><p style="max-width:70ch">${esc(a.body)}</p></details></li>`).join('')}</ul></div>`};
+
+V.documents=()=>{const list=DB.documents.filter(d=>persona!=='guardian'||(d.audience==='Staff and families'&&audienceOk({audience:d.scope})));
+  return `<h1>Documents</h1><p class="lede">${list.length} shared with you. The files themselves are not part of this demo; only their records are.</p>
+  <div class="card" style="padding:6px 12px"><table class="stack"><thead><tr><th>Title</th><th>Shared with</th><th>Audience</th><th class="n">Size</th><th class="n">Uploaded</th></tr></thead><tbody>
+  ${list.map(d=>`<tr><td>${esc(d.title)}<br><span class="note">${esc(d.file)}</span></td><td>${esc(d.scope)}</td><td>${esc(d.audience)}</td><td class="n">${d.size_kb>=1000?(d.size_kb/1024).toFixed(1)+' MB':d.size_kb+' KB'}</td><td class="n">${fd(d.uploaded)}</td></tr>`).join('')}</tbody></table></div>`};
+
+V.courses=()=>{const ids=new Set(mySections().map(s=>s.id));const list=DB.courses.filter(c=>ids.has(c.section_id));
+  return `<h1>Courses</h1><p class="lede">${list.length?`${list.length} course${list.length>1?'s':''} with lessons and assignments.`:'No courses for these sections yet.'}</p>
+  <div class="grid">${list.map(c=>{const done=persona==='guardian'?doneSet().size&&c.items.filter(i=>doneSet().has(i.id)).length:null;return `<a class="card" href="#course-${esc(c.id)}" style="text-decoration:none;color:inherit"><h2>${esc(c.title)}</h2><p class="note">${esc(by('sections',c.section_id).name)} · ${esc(by('staff',c.teacher_id).name)}</p><p>${c.items.filter(i=>i.kind==='lesson').length} lessons · ${c.items.filter(i=>i.kind==='assignment').length} assignments${done!==null?` · ${done||0} completed`:''}</p></a>`}).join('')}</div>`};
+const doneSet=()=>new Set(DB.lms_progress.filter(p=>p.student_id===child().id).map(p=>p.item_id));
+V.course=id=>{const c=by('courses',id);if(!c||!mySections().some(s=>s.id===c.section_id))return deny();const done=persona==='guardian'?doneSet():new Set();
+  return `<p><a href="#courses">← Courses</a></p><h1>${esc(c.title)}</h1><p class="lede">${esc(by('sections',c.section_id).name)} · ${esc(by('staff',c.teacher_id).name)}</p>
+  <div class="card"><ul class="list">${c.items.map((i,n)=>`<li><span class="grow">${n+1}. ${esc(i.title)}<small>${i.kind==='assignment'?'Assignment · due '+fd(i.due):'Lesson'}</small></span>${persona==='guardian'?(done.has(i.id)?'<span class="pill ok">Completed</span>':`<button class="btn sm" data-done="${esc(i.id)}">Mark completed</button>`):`<span class="pill mute">${esc(i.kind)}</span>`}</li>`).join('')}</ul></div>`};
+
+V.data=()=>`<h1>The JSON database</h1><p class="lede">Every record on these pages is read with <code>fetch()</code> from the JSON files below, which sit beside this page in <code>data/</code>. Edits you make (registers, leave, announcements, progress) are kept in this browser on top of them; “Reset my changes” drops them.</p>
+  <div class="card" style="padding:6px 12px"><table><thead><tr><th>File</th><th class="n">Records</th><th class="n">Your changes</th></tr></thead><tbody>${FILES.map(f=>`<tr><td><code>data/${f}.json</code></td><td class="n">${Array.isArray(DB[f])?DB[f].length:1}</td><td class="n">${ops.filter(o=>o.c===f||(f==='attendance'&&o.k==='reg')).length}</td></tr>`).join('')}</tbody></table></div>
+  <label class="f" style="margin-top:18px;max-width:320px">Preview a file<select id="pv">${FILES.map(f=>`<option>${f}</option>`).join('')}</select></label><pre id="pvout"></pre>`;
+V.data.after=()=>{const p=$('#pv');const show=()=>{const d=DB[p.value];$('#pvout').textContent=JSON.stringify(Array.isArray(d)?d.slice(0,5):d,null,2)+(Array.isArray(d)&&d.length>5?`\n… ${d.length-5} more`:'')};p.onchange=show;show()};
+
+function deny(){return `<h1>Not available</h1><p class="lede">This page isn't part of the ${esc(persona)} view. <a href="#dashboard">Back to the dashboard</a>.</p>`}
+
+function lineChart(el,data){const draw=()=>{const W=el.clientWidth,H=el.clientHeight,small=W<520,L=small?30:38,B=26,T=14,lo=60,hi=100;
+  const x=i=>L+(data.length<2?0:i*(W-L-10)/(data.length-1)),y=v=>T+(hi-Math.max(lo,v))*(H-T-B)/(hi-lo);
+  const ticks=[60,70,80,90,100];const step=small?Math.ceil(data.length/5):Math.ceil(data.length/10);
+  el.innerHTML=`<svg role="img" aria-label="Daily attendance from ${esc(data[0]?.l)} to ${esc(data.at(-1)?.l)}, between ${Math.min(...data.map(d=>d.v))}% and ${Math.max(...data.map(d=>d.v))}%">
+  ${ticks.map(t=>`<line x1="${L}" x2="${W-6}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${t}</text>`).join('')}
+  <polyline fill="none" stroke="var(--chart)" stroke-width="2.5" stroke-linejoin="round" points="${data.map((d,i)=>`${x(i)},${y(d.v)}`).join(' ')}"/>
+  ${data.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d.v)}" r="${i===data.length-1?5:3}" fill="var(--chart)"><title>${esc(d.l)}: ${d.v}%</title></circle>`).join('')}
+  ${data.map((d,i)=>i%step===0||i===data.length-1?`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(d.l)}</text>`:'').join('')}
+  <text x="${x(data.length-1)-8}" y="${y(data.at(-1).v)-10}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">${data.at(-1).v}%</text></svg>`};
+  if(window.lineRO)lineRO.disconnect();window.lineRO=new ResizeObserver(draw);lineRO.observe(el)}
+
+// ---- shell
+function route(){const h=location.hash.slice(1)||'dashboard';const m=h.match(/^(student|course)-(.+)$/);return m?{v:m[1],id:m[2],nav:m[1]+'s'}:{v:V[h]?h:'dashboard',nav:h}}
+function render(){const r=route(),u=me();
+  $('#who').textContent=u.name;$('#whoT').textContent=u.title;$('#persona').value=persona;$('#inst').textContent=DB.institute.name;
+  $('#menu').innerHTML=NAV[persona].map(([k,l])=>`<a href="#${k}" ${r.nav===k||(r.v===k&&!r.id)?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${esc(l)}</a>`).join('');
+  const unread=DB.notifications.filter(n=>n.user_id===u.id&&!n.read).length;$('#badge').hidden=!unread;$('#badge').textContent=unread;
+  $('#bell').setAttribute('aria-label',`Notifications, ${unread} unread`);
+  const main=$('#view');const y=window.scrollY;main.innerHTML=V[r.v](r.id);V[r.v].after?.(r.id);
+  document.title=`${main.querySelector('h1')?.textContent||'YADUNEX'} · YADUNEX demo`;if(render.last===location.hash)window.scrollTo(0,y);render.last=location.hash;
+  if(!$('#panel').hidden)panel()}
+function panel(){const u=me();const list=DB.notifications.filter(n=>n.user_id===u.id).sort((a,b)=>b.at.localeCompare(a.at));
+  $('#panel').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Notifications</h2><button class="btn sm" id="readall">Mark all read</button></div>
+  <ul class="list">${list.map(n=>`<li><a class="grow" href="#${esc(n.link)}" data-nid="${esc(n.id)}" style="${n.read?'color:var(--mute)':'font-weight:600'}">${esc(n.text)}<small>${fd(n.at)}</small></a></li>`).join('')||'<li class="empty">Nothing new.</li>'}</ul>`}
+
+document.addEventListener('click',e=>{const t=e.target.closest('button,a,tr[data-go]');if(!t)return;
+  if(t.id==='bell'){const p=$('#panel');p.hidden=!p.hidden;t.setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden)panel();return}
+  if(t.id==='readall'){DB.notifications.filter(n=>n.user_id===me().id&&!n.read).forEach(n=>commit({k:'put',c:'notifications',r:{id:n.id,read:true}},'All caught up'));return}
+  if(t.dataset.nid){$('#panel').hidden=true;const n=by('notifications',t.dataset.nid);if(!n.read)commit({k:'put',c:'notifications',r:{id:n.id,read:true}},'Opened notification');return}
+  if(t.dataset.go&&t.tagName==='TR'){location.hash=t.dataset.go;return}
+  if(t.dataset.sec)reg.sec=t.dataset.sec;
+  if(t.dataset.pg){sstate.page+=+t.dataset.pg;render();return}
+  if(t.dataset.st){reg.marks[t.dataset.st]=t.dataset.v;render();return}
+  if(t.id==='allp'){Object.keys(reg.marks).forEach(k=>reg.marks[k]='present');render();return}
+  if(t.id==='save'){const rows=Object.entries(reg.marks).map(([student_id,status])=>({date:reg.date,section_id:reg.sec,student_id,status}));
+    commit({k:'reg',c:'attendance',date:reg.date,sec:reg.sec,rows},`Register saved for ${by('sections',reg.sec).name}, ${fd(reg.date)}`);return}
+  if(t.dataset.dec){commit({k:'put',c:'leave',r:{id:t.dataset.id,status:t.dataset.dec}},`Leave ${t.dataset.dec}`);return}
+  if(t.dataset.done){commit({k:'add',c:'lms_progress',r:{student_id:child().id,item_id:t.dataset.done}},'Marked completed');return}
+  if(t.id==='reset'){if(t.dataset.arm){try{localStorage.removeItem(LS)}catch(e){}location.reload()}else{t.dataset.arm=1;t.textContent='Click again to reset';setTimeout(()=>{t.textContent='Reset my changes';delete t.dataset.arm},4000)}}
+});
+document.addEventListener('input',e=>{if(e.target.id==='sq'){sstate.q=e.target.value;sstate.page=0;render();const q=$('#sq');q.focus();q.setSelectionRange(q.value.length,q.value.length)}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='persona'){persona=t.value;try{localStorage.setItem(LP,persona)}catch(e){}$('#panel').hidden=true;render();return}
+  if(t.id==='ssec'){sstate.sec=t.value;sstate.page=0;render()}if(t.id==='ssort'){sstate.sort=t.value;render()}
+  if(t.id==='rsec'){reg.sec=t.value;render()}if(t.id==='rdate'&&t.value){reg.date=t.value>TODAY()?TODAY():t.value;render()}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
+  if(f.id==='lform'){if(d.to<d.from){$('#lerr').textContent='The end date is before the start date.';return}
+    let n=0;for(let x=pd(d.from);x<=pd(d.to);x.setDate(x.getDate()+1))if(x.getDay()%6)n++;
+    if(!n){$('#lerr').textContent='Those dates have no working days.';return}
+    commit({k:'add',c:'leave',r:{id:'lv-'+Date.now(),staff_id:me().staff_id,type_id:d.type,from:d.from,to:d.to,days:n,reason:d.reason,status:'pending',applied:TODAY()}},`Leave request sent for ${n} working day${n>1?'s':''}`)}
+  if(f.id==='aform'){const now=new Date();commit({k:'add',c:'announcements',r:{id:'ann-'+Date.now(),title:d.title,body:d.body,audience:d.audience,author_id:me().staff_id,sent:TODAY()+'T'+now.toTimeString().slice(0,5),channels:['inbox',...new FormData(f).getAll('ch')]}},'Announcement published (demo only)')}});
+addEventListener('hashchange',()=>{$('#panel').hidden=true;render();window.scrollTo(0,0);$('#view').focus?.()});
+
+let got=0;
+Promise.all(FILES.map(f=>fetch(`data/${f}.json`).then(r=>{if(!r.ok)throw new Error(`data/${f}.json: HTTP ${r.status}`);return r.json()}).then(j=>{DB[f]=j;$('#loading').textContent=`Loading the JSON database… ${++got} of ${FILES.length} files`})))
+  .then(()=>{for(const o of ops){try{apply(o)}catch(e){}}if(!DB.users.some(u=>u.persona===persona))persona='admin';render()})
+  .catch(err=>{$('#view').innerHTML=`<h1>The data files did not load</h1><p class="lede">${esc(err.message)}. This page reads its records from the JSON files in <code>data/</code> beside it.</p>`});
+}
+</script>
+</body>
+</html>

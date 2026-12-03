@@ -1,0 +1,8 @@
+[
+{"id": "sec-6a", "name": "Grade 6 – A", "grade": 6, "campus_id": "cmp-north", "class_teacher_id": "stf-2"},
+{"id": "sec-6b", "name": "Grade 6 – B", "grade": 6, "campus_id": "cmp-north", "class_teacher_id": "stf-3"},
+{"id": "sec-7a", "name": "Grade 7 – A", "grade": 7, "campus_id": "cmp-north", "class_teacher_id": "stf-2"},
+{"id": "sec-8a", "name": "Grade 8 – A", "grade": 8, "campus_id": "cmp-lake", "class_teacher_id": "stf-4"},
+{"id": "sec-9a", "name": "Grade 9 – A", "grade": 9, "campus_id": "cmp-lake", "class_teacher_id": "stf-5"},
+{"id": "sec-10a", "name": "Grade 10 – A", "grade": 10, "campus_id": "cmp-lake", "class_teacher_id": "stf-4"}
+]
