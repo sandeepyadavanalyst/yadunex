@@ -2,6 +2,7 @@
 `yadunex_app` (NOBYPASSRLS, not table owner) — i.e. PostgreSQL row-level security is really enforced."""
 
 import re
+import time
 
 import psycopg
 import pyotp
@@ -44,7 +45,21 @@ def django_db_setup(django_db_blocker):
         for alias in ("default", "owner"):
             connections[alias].close()
         with _owner_conn("postgres") as conn:
-            conn.execute(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)")
+            # close() returns before Postgres has finished ending those sessions. DROP ... WITH (FORCE) would try
+            # to terminate the stragglers, and the owner role may not signal the app role's backends (the app
+            # role has no elevated rights, by design). So wait for them to go; name any that don't (a real leak).
+            lingering = []
+            for _ in range(50):
+                lingering = conn.execute(
+                    "SELECT usename, state, left(query, 80) FROM pg_stat_activity "
+                    "WHERE datname = %s AND pid <> pg_backend_pid()",
+                    [TEST_DB],
+                ).fetchall()
+                if not lingering:
+                    break
+                time.sleep(0.2)
+            assert not lingering, f"database sessions still open after the test run: {lingering}"
+            conn.execute(f"DROP DATABASE IF EXISTS {TEST_DB}")
 
 
 @pytest.fixture(autouse=True)
