@@ -49,5 +49,5 @@ MANIFEST = ModuleManifest(
             description="Extra fields captured for every student",
         ),
     ),
-    nav=(NavItem("students", "Students", "/students", "students.student.view", "users"),),
+    nav=(NavItem("students", "Students", "/students", "students.student.view", "users", group="People"),),
 )

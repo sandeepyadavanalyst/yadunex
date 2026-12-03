@@ -15,3 +15,10 @@ class FacultyConfig(AppConfig):
 
         for m in MANIFESTS:
             registry.register(m)
+        from yadunex.platform_core.search.registry import Provider
+        from yadunex.platform_core.search.registry import register as register_search
+
+        from . import search
+
+        register_search(Provider("faculty", "faculty", "Faculty", search.search_faculty))
+        register_search(Provider("staff", "staff", "Staff", search.search_staff))

@@ -15,7 +15,9 @@ from yadunex.platform_core.billing import api as billing_api
 from yadunex.platform_core.configuration import api as config_api
 from yadunex.platform_core.identity import api as identity_api
 from yadunex.platform_core.modules import api as modules_api
+from yadunex.platform_core.notify import api as notify_api
 from yadunex.platform_core.rbac import api as rbac_api
+from yadunex.platform_core.search import api as search_api
 from yadunex.platform_core.tenancy import api as tenancy_api
 
 router = SimpleRouter(trailing_slash=False)
@@ -55,6 +57,13 @@ urlpatterns = [
     path("auth/logout", identity_api.LogoutView.as_view()),
     path("auth/switch-institute", identity_api.SwitchInstituteView.as_view()),
     path("auth/accept-invite", identity_api.AcceptInviteView.as_view()),
+    path("auth/password/forgot", identity_api.ForgotPasswordView.as_view()),
+    path("auth/password/reset", identity_api.ResetPasswordView.as_view()),
+    path("me/password", identity_api.ChangePasswordView.as_view()),
+    path("me/profile", identity_api.ProfileView.as_view()),
+    path("me/notifications", notify_api.NotificationListView.as_view()),
+    path("me/notifications:read", notify_api.NotificationReadView.as_view()),
+    path("search", search_api.SearchView.as_view()),
     path("me/context", identity_api.MeContextView.as_view()),
     path("me/sessions", identity_api.SessionsView.as_view()),
     path("me/sessions/<uuid:pk>:revoke", identity_api.RevokeSessionView.as_view()),
@@ -110,6 +119,8 @@ urlpatterns = [
     path("students/promotions", students_api.PromotionView.as_view()),
     re_path(r"^students/imports:(?P<mode>preview|commit)$", students_api.ImportView.as_view()),
     path("students/me", students_api.MyStudentsView.as_view()),
+    path("students/stats", students_api.StudentStatsView.as_view()),
+    path("admissions/stats", admissions_api.ApplicationStatsView.as_view()),
     re_path(
         r"^admissions/cycles/(?P<pk>[0-9a-f-]{36}):(?P<status>open|closed|draft)$",
         admissions_api.CycleStatusView.as_view(),

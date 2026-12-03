@@ -63,6 +63,8 @@ class NavItem:
     path: str
     permission: str
     icon: str = ""
+    #: Sidebar section ("Academics", "People", "Administration"…). Empty = top level.
+    group: str = ""
 
 
 @dataclass(frozen=True)

@@ -285,3 +285,36 @@ class PublicApplyView(_Public):
                 raise NotFoundError()
             app = services.submit(cycle, source="public", ip=get_request_meta().ip, **s.validated_data)
             return Response({"application_no": app.application_no, "status": app.status}, status=201)
+
+
+class ApplicationStatsView(TenantAPIView):
+    """Pipeline figures over the applications the caller may see."""
+
+    module_code = "admissions"
+    permission_map = {"get": "admissions.application.view"}
+    scope_fields = APP_FIELDS
+
+    def get(self, request):
+        from datetime import timedelta
+
+        from django.db.models import Count
+        from django.db.models.functions import TruncWeek
+        from django.utils import timezone
+
+        qs = self.scope_queryset(Application.objects.all(), "admissions.application.view")
+        since = timezone.now() - timedelta(weeks=8)
+        weekly = (
+            qs.filter(created_at__gte=since)
+            .annotate(w=TruncWeek("created_at"))
+            .values("w")
+            .annotate(n=Count("id"))
+            .order_by("w")
+        )
+        by_status = {r["status"]: r["n"] for r in qs.values("status").annotate(n=Count("id")).order_by()}
+        return Response(
+            {
+                "by_status": by_status,
+                "awaiting_review": by_status.get("submitted", 0) + by_status.get("under_review", 0),
+                "received_by_week": [{"week": r["w"].date().isoformat(), "value": r["n"]} for r in weekly],
+            }
+        )

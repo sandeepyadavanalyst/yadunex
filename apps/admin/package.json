@@ -12,6 +12,7 @@
     "@yadunex/api-client": "workspace:*",
     "@yadunex/design-tokens": "workspace:*",
     "@yadunex/ui": "workspace:*",
+    "lucide-react": "1.86.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"

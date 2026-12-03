@@ -100,3 +100,57 @@ Focus visible (2 px ring, brand-independent colour); hit targets ≥ 44×44 on m
   - **Admin/Director:** KPIs, Approvals, Notices, Search.
 - Native capabilities: camera (document upload, profile photo with crop), QR scanner (attendance check-in, library, certificate verify), biometrics (unlock), push deep links (`yadunex://t/{tenant_slug}/fees/invoices/{id}`). Before navigating, the app checks the tenant in the link; if it differs from the active tenant, it asks for a switch, and only if the user has a membership there.
 - Offline indicator plus a sync queue screen ("3 attendance submissions waiting").
+
+## 9. Implementation status (web, December 2026)
+
+What is built, where it lives, and what is still open. Checked against the frontend checklist from the product review.
+
+### 9.1 Design system
+| Item | Status | Where |
+|---|---|---|
+| Colour roles, typography, spacing (4 px grid), radius, shadows | Done | `packages/design-tokens/tokens.css` (`@theme static`) |
+| Light / dark / system theme | Done. Dark is a set of re-pointed variables, not `dark:` variants. Applied before first paint (no flash), saved to the account (`preferences.theme`) so it follows the user across devices | `tokens.css`, `@yadunex/ui/theme`, user menu, Profile → Preferences |
+| Tenant brand colour in both themes | Done. Contrast-checked: darkened for white text (light), lightened against the dark surface (dark) | `@yadunex/ui/brand` |
+| Chart palette | Done. Six categorical slots in fixed order, validated with the dataviz palette checker in both themes (adjacent CVD ΔE ≥ 10, normal-vision ΔE ≥ 20). Slots 2–5 are under 3:1 on white, so every chart has direct value labels and a table view | `--color-chart-*` |
+
+### 9.2 Shell and navigation
+- **Sidebar:** collapsible to icons (remembered per browser); sections (Academics, People, Administration) come from the server (`NavItem.group`), so menus stay role-based and module-aware. Below `md` the sidebar becomes a drawer.
+- **Top bar:** institute switcher (confirmed, full reload), campus switcher, search, notification bell, account menu (profile, theme, sign out). A skip link is the first focusable element.
+- **Breadcrumbs:** built from the URL and server nav labels; detail pages name the record (`usePageCrumb`). Segments with no page of their own are not links.
+- **Command palette:** Ctrl/⌘+K or `/`. It jumps to pages and actions, and runs global search (`GET /search`: students, applications, sections, faculty, staff). Each module provides its own search through a registry and reuses its list scope rules, so search never shows a record the person couldn't open.
+
+### 9.3 Components (`@yadunex/ui`)
+- **Basics:** Button, Field / Input / Select / Textarea / Checkbox, Card, Badge, Banner, PageHeader, Dialog (native `<dialog>`, sizes), Drawer, Popover, Tabs (arrow keys), Breadcrumbs, Avatar, Kbd.
+- **StatCard:** icon, trend and drill-down.
+- **EmptyState:** icon, title and action.
+- **Feedback:** Skeleton / PageSkeleton, ToastProvider / `useToast` (errors stay until dismissed), ConfirmProvider / `useConfirm` (optional type-to-confirm). Every destructive action asks first: disable module, unassign teacher, remove subject, unlink guardian, close cycle, sign out a device.
+- **DataTable:** client- or server-side search, sorting (`aria-sort`), pagination, toolbar slots for filters, skeleton rows, columns hidden on small screens, and CSV export of all pages. CSV cells are formula-escaped against injection and carry a UTF-8 BOM so Excel opens Indic names correctly.
+- **Charts:** BarList and ColumnChart. One series and one hue each, hover and focus tooltips, selective labels, and a "Show as table" view.
+- **Forms:** FormErrors summary (focus moves there on a failed submit), `useDraft` autosave (sessionStorage; used by the public application form and "Add student"; never for secrets).
+- **Error handling:** an error boundary per portal page (the shell stays usable), plus a global error page and a 404 page.
+
+### 9.4 Pages
+- **Dashboard (role-aware):** KPIs from scoped `students/stats` and `admissions/stats`, a "Waiting for you" approvals list, charts, recent activity, notifications, and "My children" / "My record".
+- **Profile & security:** profile in the current institute, password change (signs out other devices), two-step verification setup, signed-in devices with sign-out, and preferences.
+- **Forgot / reset password:** no account oracle. The emailed link is single-use, lasts 60 minutes and revokes every session. The token is removed from the address bar.
+- **Notifications:** an all / unread inbox. The bell polls every 60 s while the tab is visible.
+- **Students:** server paging and sorting, filters, CSV export, and a new **Transfers** tab where approvers decide (separation of duties is shown clearly).
+
+### 9.5 PWA
+- Manifest, icons (including maskable) and an offline page.
+- The service worker caches only hashed build assets and icons. It never caches `/bff` responses or HTML, so no institute data stays on a shared device.
+- It is registered in production builds only.
+
+### 9.6 Accessibility checks
+- The E2E runs **axe-core** (WCAG 2.0/2.1 A and AA) on the dashboard, students, transfers, admissions, profile, security, notifications and login pages, in light **and** dark themes. Serious or critical findings fail CI.
+- Fixed so far: an accessible name that didn't match its visible label (WCAG 2.5.3).
+- Theme variables that Tailwind had dropped, including the focus-ring colour, are now always emitted (`@theme static`).
+
+### 9.7 Not built yet
+| Item | Why | Plan |
+|---|---|---|
+| File management (upload, preview, download) | Needs the core `files` service (object storage, virus scanning, signed URLs) | Next core-service slice |
+| Reports with PDF/Excel export | CSV export and print-to-PDF (print stylesheet hides the chrome) exist; a server-side report engine does not | Reports module (roadmap P8) |
+| Real-time notifications | The bell polls; push and SSE wait for the notify delivery worker | With the comms module |
+| Density preference (compact tables) | The preference is stored; the UI doesn't use it yet | Follow-up |
+| Storybook and visual regression | Components are covered by typecheck, unit tests, E2E and axe | Follow-up |

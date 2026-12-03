@@ -323,6 +323,131 @@ try {
   expect(replay.status === 401, "retired refresh token is dead after logout");
   step("native client: bearer sign-in, institute switch, single-flight refresh rotation, logout revokes");
 
+  // ---------------- UX foundation: dashboard, Ctrl+K, notifications, transfers, theme, mobile, a11y ----------------
+  await web.goto(`${WEB}/`);
+  await web.getByText("Students by level").waitFor();
+  await web.getByText("Applications received").waitFor();
+  await web.getByRole("link", { name: /Active students/ }).waitFor();
+  await web.screenshot({ path: `${OUT}/16-dashboard.png` });
+  step("role-aware dashboard: KPIs, charts, approvals and activity");
+
+  await web.keyboard.press("Control+k");
+  const palette = web.getByRole("combobox", { name: "Search or jump to" });
+  await palette.fill("kabir");
+  await web.getByRole("option", { name: /Kabir Rao/ }).first().waitFor();
+  await web.screenshot({ path: `${OUT}/17-command-palette.png` });
+  await palette.press("Enter");
+  await web.getByRole("heading", { name: "Kabir Rao" }).waitFor();
+  const crumbs = web.getByRole("navigation", { name: "Breadcrumb" });
+  await crumbs.getByRole("link", { name: "Students" }).waitFor();
+  await crumbs.getByText("Kabir Rao").waitFor();
+  step("Ctrl+K global search opens the student; breadcrumbs name the record");
+
+  await web.getByRole("button", { name: /^Notifications, \d+ unread$/ }).click();
+  await web.getByText("New application: Kabir Rao").waitFor();
+  await web.screenshot({ path: `${OUT}/18-notifications.png` });
+  await web.keyboard.press("Escape");
+  step("notification centre shows the public application to its reviewer");
+
+  await web.getByRole("button", { name: "Transfer" }).click();
+  const tr = web.getByRole("dialog");
+  await tr.getByLabel("Move to").selectOption({ index: 1 });
+  await tr.getByLabel("Reason").fill("Parent asked for the morning batch");
+  await tr.getByRole("button", { name: "Request" }).click();
+  await web.goto(`${WEB}/students?tab=transfers`);
+  await web.getByRole("tab", { name: "Transfers", selected: true }).waitFor();
+  const trRow = web.getByRole("row", { name: /Kabir Rao/ });
+  await trRow.getByRole("button", { name: "Approve" }).click();
+  await web.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
+  // Separation of duties: the requester can't approve; the UI says so instead of failing silently.
+  await web.getByRole("alert").filter({ hasText: "Couldn't record the decision" }).waitFor();
+  step("transfers tab: requester's own approval is refused with a clear message");
+  await web.keyboard.press("Escape");
+
+  // Dark theme via the account menu, persisted to the account.
+  await web.goto(`${WEB}/`);
+  await web.getByRole("button", { name: /Account menu/ }).click();
+  await web.getByRole("radio", { name: "Dark" }).click();
+  expect((await web.evaluate(() => document.documentElement.dataset.theme)) === "dark", "dark theme applied");
+  await web.keyboard.press("Escape");
+  await web.getByText("Students by level").waitFor();
+  await web.screenshot({ path: `${OUT}/19-dashboard-dark.png` });
+  await web.reload();
+  expect((await web.evaluate(() => document.documentElement.dataset.theme)) === "dark", "theme survives reload (no flash)");
+  step("dark theme applies at once and persists");
+
+  // Accessibility (axe-core, WCAG 2.1 A/AA) in both themes on the busiest pages.
+  const axePath = require.resolve("axe-core/axe.min.js");
+  async function axe(page, label) {
+    await page.addScriptTag({ path: axePath });
+    const result = await page.evaluate(() =>
+      window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }),
+    );
+    const bad = result.violations.filter((v) => ["serious", "critical"].includes(v.impact));
+    if (bad.length) {
+      for (const v of bad) console.log(`    axe ${label}: ${v.id} (${v.impact}) ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
+    }
+    expect(bad.length === 0, `no serious/critical WCAG violations on ${label}`);
+  }
+  for (const theme of ["dark", "light"]) {
+    await web.evaluate((t) => localStorage.setItem("yx.theme", t), theme);
+    for (const path of ["/", "/students", "/students?tab=transfers", "/admissions", "/profile", "/profile?tab=security", "/notifications"]) {
+      await web.goto(`${WEB}${path}`);
+      await web.getByRole("main").waitFor();
+      await web.waitForLoadState("networkidle");
+      await axe(web, `${path} (${theme})`);
+    }
+  }
+  step("axe-core: no serious or critical WCAG 2.1 AA issues on key pages, light and dark");
+
+  // Mobile: the sidebar becomes a drawer.
+  const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await web.context().storageState() });
+  const mobile = await phoneCtx.newPage();
+  await mobile.goto(`${WEB}/`);
+  await mobile.getByRole("button", { name: "Open navigation" }).click();
+  await mobile.getByRole("dialog").getByRole("link", { name: "Students" }).click();
+  await mobile.getByRole("heading", { name: "Students", exact: true }).waitFor();
+  await mobile.screenshot({ path: `${OUT}/20-mobile-students.png` });
+  await phoneCtx.close();
+  step("mobile layout: navigation drawer works at 390 px");
+
+  // Forgot / reset password, end to end through the emailed link.
+  const resetPage = await (await browser.newContext()).newPage();
+  await resetPage.goto(`${WEB}/login`);
+  await axe(resetPage, "/login");
+  await resetPage.getByRole("link", { name: "Forgot your password?" }).click();
+  await resetPage.getByRole("heading", { name: "Reset your password" }).waitFor();
+  await resetPage.getByLabel("Email", { exact: true }).fill("ravi@parents.test");
+  await resetPage.getByRole("button", { name: "Send reset link" }).click();
+  await resetPage.getByText(/we've emailed a link/).waitFor();
+  // The reset mail is delivered off the request thread (no timing oracle), so wait for it to arrive.
+  const resetToken = await (async () => {
+    for (let i = 0; i < 50; i++) {
+      for (const f of readdirSync(MAIL_DIR).sort().reverse()) {
+        const body = readFileSync(join(MAIL_DIR, f), "utf8").replace(/=\r?\n/g, "");
+        const m = body.match(/reset-password\?token=([^\s]+)/);
+        if (m && body.includes("ravi@parents.test")) return m[1];
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    throw new Error("no reset mail");
+  })();
+  await resetPage.goto(`${WEB}/reset-password?token=${encodeURIComponent(resetToken)}`);
+  await resetPage.getByLabel("New password", { exact: true }).waitFor();
+  await resetPage.waitForURL((u) => !u.search.includes("token="));
+  await resetPage.getByLabel("New password", { exact: true }).fill("Ravi-New-Passphrase-2");
+  await resetPage.getByLabel("Confirm new password").fill("Ravi-New-Passphrase-2");
+  await resetPage.getByRole("button", { name: "Change password" }).click();
+  await resetPage.getByText(/Your password was changed/).waitFor();
+  await resetPage.getByRole("link", { name: "Sign in" }).click();
+  await resetPage.getByLabel("Email or phone").fill("ravi@parents.test");
+  await resetPage.getByLabel("Password").fill("Ravi-New-Passphrase-2");
+  await resetPage.getByRole("button", { name: "Sign in" }).click();
+  await resetPage.getByText("My children").waitFor();
+  step("forgot password → emailed single-use link → new password → signed in");
+
+  await web.evaluate(() => localStorage.setItem("yx.theme", "light"));
+
   // ---------------- Security checks from the browser ----------------
   const status = (path, init) => web.evaluate(async ([p, i]) => (await fetch(p, i)).status, [path, init]);
   expect((await status("/bff/platform/dashboard")) === 404, "portal BFF must not proxy the platform API");

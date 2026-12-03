@@ -11,6 +11,6 @@ MANIFESTS = [
             Perm("audit.log.view", "View the audit log", default_roles=("director",)),
             Perm("audit.log.export", "Export the audit log", sensitive=True),
         ),
-        nav=(NavItem("audit", "Audit log", "/audit", "audit.log.view", "shield"),),
+        nav=(NavItem("audit", "Audit log", "/audit", "audit.log.view", "shield", group="Administration"),),
     ),
 ]

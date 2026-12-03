@@ -2,6 +2,7 @@
 
 import type { LoginResult, MembershipSummary } from "@yadunex/api-client";
 import { Banner, Button, Field, Input } from "@yadunex/ui";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Suspense, useState } from "react";
 import { api } from "@/lib/api";
@@ -72,7 +73,7 @@ function LoginForm() {
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-lg border border-border bg-surface p-6 shadow-sm">
+      <div className="w-full max-w-sm rounded-lg border border-border bg-surface p-6 shadow-md">
         <p className="text-sm font-semibold tracking-widest text-brand">YADUNEX</p>
         <h1 className="mb-5 mt-1 text-xl font-semibold">
           {step === "credentials" ? "Sign in" : step === "mfa" ? "Verification code" : "Choose institute"}
@@ -98,6 +99,9 @@ function LoginForm() {
               )}
             </Field>
             <Button type="submit" busy={busy}>Sign in</Button>
+            <Link href="/forgot-password" className="text-center text-sm text-brand hover:underline">
+              Forgot your password?
+            </Link>
           </form>
         )}
 

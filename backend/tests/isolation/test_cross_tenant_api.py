@@ -177,6 +177,11 @@ COMMANDS = {
 }
 # Endpoints without object ids: covered by dedicated tests (named here for the coverage meta-test).
 NON_ID_ENDPOINTS = {
+    "me/notifications": "tests/test_account_notify_search.py::test_notifications_reach_only_permitted_members_of_the_tenant",
+    "me/notifications:read": "tests/test_account_notify_search.py::test_marking_read_only_touches_your_own_notifications",
+    "search": "tests/test_account_notify_search.py::test_search_is_tenant_and_scope_filtered",
+    "students/stats": "tests/test_account_notify_search.py::test_student_stats_are_scoped_like_the_list",
+    "admissions/stats": "tests/test_account_notify_search.py::test_application_stats_are_scoped",
     "institute": "test_institute_profile_is_always_own_tenant",
     "config/settings": "tests/test_config_modules_audit.py::test_config_is_tenant_isolated",
     "config/settings/<str:key>": "tests/test_config_modules_audit.py::test_config_is_tenant_isolated",

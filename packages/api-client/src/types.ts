@@ -41,10 +41,56 @@ export interface NavItem {
   label: string;
   path: string;
   icon: string;
+  /** Sidebar section ("Academics", "People", "Administration"); empty = top level. */
+  group?: string;
+}
+
+export type ThemePreference = "light" | "dark" | "system";
+export interface UserPreferences {
+  theme?: ThemePreference;
+  density?: "comfortable" | "compact";
+  sidebar?: "expanded" | "collapsed";
+}
+
+export interface MyProfile {
+  email: string | null;
+  phone_e164: string | null;
+  locale: string;
+  preferences: UserPreferences;
+  mfa_enabled: boolean;
+  password_changed_at: string | null;
+  profile: { first_name: string; last_name: string; display_name: string; phone: string } | null;
+}
+
+export interface AppNotification {
+  id: string;
+  kind: string;
+  level: "info" | "action" | "warning";
+  title: string;
+  body: string;
+  link: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface SearchResults {
+  query: string;
+  groups: { key: string; label: string; results: { id: string; title: string; subtitle: string; url: string }[] }[];
+}
+
+export interface SessionRow {
+  id: string;
+  client_type: string;
+  device_name: string;
+  ip: string | null;
+  user_agent: string;
+  last_used_at: string | null;
+  current: boolean;
+  institute_id: string | null;
 }
 
 export interface MeContext {
-  user: { id: string; email: string | null; locale: string; mfa_enabled: boolean };
+  user: { id: string; email: string | null; locale: string; mfa_enabled: boolean; preferences?: UserPreferences };
   memberships: MembershipSummary[];
   institute: null | {
     id: string;

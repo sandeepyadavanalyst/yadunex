@@ -1,17 +1,19 @@
 "use client";
 
 import type { Offering, Page, Room, Section, SubjectRef, Teacher } from "@yadunex/api-client";
-import { Banner, Button, Card, DataTable, Dialog, Field, Input, PageHeader, Select, Spinner } from "@yadunex/ui";
+import { Banner, Button, Card, DataTable, Dialog, Field, Input, PageHeader, Select, Spinner, useConfirm } from "@yadunex/ui";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { useApp } from "@/lib/context";
+import { useApp, usePageCrumb } from "@/lib/context";
 import { errorText, useLoad } from "@/lib/hooks";
 
 export default function SectionDetail() {
   const { id } = useParams<{ id: string }>();
   const { can, me } = useApp();
+  const confirm = useConfirm();
   const section = useLoad(() => api.get<Section>(`/academics/sections/${id}`), [id]);
+  usePageCrumb(section.data ? `${section.data.name} · ${section.data.academic_year}` : null);
   const offerings = useLoad(() => api.get<Page<Offering>>(`/academics/sections/${id}/offerings`), [id]);
   const subjects = useLoad(() => api.get<Page<SubjectRef>>("/academics/subjects", { page_size: 200 }), []);
   const canAssign = can("academics.teaching.assign") || can("academics.section.update");
@@ -71,7 +73,7 @@ export default function SectionDetail() {
               {o.teachers.map((t) => (
                 <span key={t.assignment_id} className="inline-flex items-center gap-1 rounded-full bg-info-soft px-2 py-0.5 text-xs text-info">
                   {teacherName(t.membership_id)}
-                  {can("academics.teaching.assign") && !ro ? <button aria-label={`Unassign ${teacherName(t.membership_id)}`} className="font-bold" onClick={() => void run(() => api.post(`/academics/teaching/${t.assignment_id}:end`), "Teacher unassigned.")}>×</button> : null}
+                  {can("academics.teaching.assign") && !ro ? <button aria-label={`Unassign ${teacherName(t.membership_id)}`} className="font-bold" onClick={async () => { if (await confirm({ title: `Unassign ${teacherName(t.membership_id)}?`, description: "They stop teaching this subject in this section from today. Past records are kept.", confirmLabel: "Unassign" })) void run(() => api.post(`/academics/teaching/${t.assignment_id}:end`), "Teacher unassigned."); }}>×</button> : null}
                 </span>
               ))}
               {can("academics.teaching.assign") && !ro ? (
@@ -81,7 +83,7 @@ export default function SectionDetail() {
                 </Select>
               ) : null}
             </div>) },
-          { key: "x", header: "", className: "text-right", render: (o) => (can("academics.offering.delete") && !ro && o.teachers.length === 0 ? <Button variant="ghost" onClick={() => void run(() => api.del(`/academics/offerings/${o.id}`), "Subject removed.")}>Remove</Button> : null) },
+          { key: "x", header: "", className: "text-right", render: (o) => (can("academics.offering.delete") && !ro && o.teachers.length === 0 ? <Button variant="ghost" onClick={async () => { if (await confirm({ title: "Remove this subject from the section?", confirmLabel: "Remove subject" })) void run(() => api.del(`/academics/offerings/${o.id}`), "Subject removed."); }}>Remove</Button> : null) },
         ]} />
       <Dialog open={adding} title="Add subject" onClose={() => setAdding(false)}
         footer={<><Button variant="secondary" onClick={() => setAdding(false)}>Cancel</Button><Button disabled={!newSubject.subject_id} onClick={() => { setAdding(false); void run(() => api.post(`/academics/sections/${id}/offerings`, { subject_id: newSubject.subject_id, weekly_periods: Number(newSubject.weekly_periods) }), "Subject added."); }}>Add</Button></>}>

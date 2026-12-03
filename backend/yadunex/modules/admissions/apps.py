@@ -12,3 +12,9 @@ class AdmissionsConfig(AppConfig):
         from .manifest import MANIFEST
 
         registry.register(MANIFEST)
+        from yadunex.platform_core.search.registry import Provider
+        from yadunex.platform_core.search.registry import register as register_search
+
+        from . import search
+
+        register_search(Provider("applications", "admissions", "Applications", search.search_applications))

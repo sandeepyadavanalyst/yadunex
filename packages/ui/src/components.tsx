@@ -1,3 +1,5 @@
+"use client";
+
 import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -14,7 +16,7 @@ type Variant = "primary" | "secondary" | "danger" | "ghost";
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-brand text-on-brand hover:bg-brand-strong",
   secondary: "border border-border bg-surface text-text hover:bg-surface-sunken",
-  danger: "bg-danger text-white hover:opacity-90",
+  danger: "bg-danger text-on-danger hover:opacity-90",
   ghost: "text-text-muted hover:bg-surface-sunken",
 };
 
@@ -86,7 +88,7 @@ export function Field({
 }
 
 const control =
-  "w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text aria-[invalid]:border-danger";
+  "w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-disabled aria-[invalid]:border-danger";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(control, props.className)} />;
@@ -98,7 +100,7 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
 
 export function Card({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+    <section className="rounded-lg border border-border bg-surface p-5 shadow-xs">
       {title || actions ? (
         <div className="mb-4 flex items-center justify-between gap-2">
           {title ? <h2 className="text-base font-semibold text-text">{title}</h2> : <span />}
@@ -162,81 +164,66 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export interface Column<T> {
-  key: string;
-  header: string;
-  render: (row: T) => ReactNode;
-  className?: string;
-}
-
-export function DataTable<T>({
-  rows,
-  columns,
-  rowKey,
-  empty,
-  caption,
-  loading,
+export function EmptyState({
+  children,
+  title,
+  icon,
+  action,
 }: {
-  rows: T[];
-  columns: Column<T>[];
-  rowKey: (row: T) => string;
-  empty: ReactNode;
-  caption: string;
-  /** While true and there are no rows yet, show a loading state instead of the empty message. */
-  loading?: boolean;
+  children?: ReactNode;
+  title?: string;
+  icon?: ReactNode;
+  action?: ReactNode;
 }) {
-  if (loading && rows.length === 0)
-    return (
-      <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-surface px-6 py-10 text-sm text-text-muted">
-        <Spinner /> Loading…
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center text-sm text-text-muted">
+      {icon ? <span className="text-text-disabled">{icon}</span> : null}
+      {title ? <p className="text-base font-medium text-text">{title}</p> : null}
+      {children ? <div>{children}</div> : null}
+      {action ? <div className="mt-2">{action}</div> : null}
+    </div>
+  );
+}
+
+/** KPI tile: label (sentence case), value, optional context line and trend. Links drill down when `href` is set. */
+export function StatCard({
+  label,
+  value,
+  hint,
+  icon,
+  trend,
+  href,
+  renderLink,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  icon?: ReactNode;
+  trend?: { value: string; direction: "up" | "down" | "flat"; good?: boolean };
+  href?: string;
+  renderLink?: (href: string, children: ReactNode, className: string) => ReactNode;
+}) {
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm text-text-muted">{label}</p>
+        {icon ? <span className="text-text-muted">{icon}</span> : null}
       </div>
-    );
-  if (rows.length === 0) return <EmptyState>{empty}</EmptyState>;
-  return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full border-collapse bg-surface text-sm">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="bg-surface-sunken text-left text-text-muted">
-          <tr>
-            {columns.map((c) => (
-              <th key={c.key} scope="col" className={cx("px-4 py-2.5 font-medium", c.className)}>
-                {c.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={rowKey(r)} className="border-t border-border">
-              {columns.map((c) => (
-                <td key={c.key} className={cx("px-4 py-2.5 align-middle tabular-nums text-text", c.className)}>
-                  {c.render(r)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-export function EmptyState({ children }: { children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-dashed border-border px-6 py-10 text-center text-sm text-text-muted">
-      {children}
-    </div>
-  );
-}
-
-export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-sm">
-      <p className="text-sm text-text-muted">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums text-text">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-text-muted">{hint}</p> : null}
-    </div>
+      {trend || hint ? (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-text-muted">
+          {trend ? (
+            <span className={cx("font-medium", trend.good === undefined ? "text-text-muted" : trend.good ? "text-success" : "text-danger")}>
+              {trend.direction === "up" ? "▲" : trend.direction === "down" ? "▼" : "■"} {trend.value}
+            </span>
+          ) : null}
+          {hint}
+        </p>
+      ) : null}
+    </>
   );
+  const cls = "block rounded-lg border border-border bg-surface p-4 shadow-xs";
+  return href && renderLink ? renderLink(href, body, cx(cls, "transition-colors hover:border-border-strong")) : <div className={cls}>{body}</div>;
 }
 
 /** Accessible modal built on the native <dialog> element (focus trap + Esc handled by the browser). */
@@ -246,14 +233,17 @@ export function Dialog({
   onClose,
   children,
   footer,
+  size = "md",
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  size?: "sm" | "md" | "lg" | "xl";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -264,11 +254,14 @@ export function Dialog({
     <dialog
       ref={ref}
       onClose={onClose}
-      aria-labelledby="dlg-title"
-      className="m-auto w-full max-w-lg rounded-lg border border-border bg-surface p-0 text-text shadow-xl backdrop:bg-black/40"
+      aria-labelledby={titleId}
+      className={cx(
+        "m-auto w-[calc(100%-2rem)] rounded-lg border border-border bg-surface-raised p-0 text-text shadow-xl backdrop:bg-overlay",
+        { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" }[size],
+      )}
     >
-      <div className="p-5">
-        <h2 id="dlg-title" className="mb-3 text-lg font-semibold">
+      <div className="max-h-[75vh] overflow-y-auto p-5">
+        <h2 id={titleId} className="mb-3 text-lg font-semibold">
           {title}
         </h2>
         {children}

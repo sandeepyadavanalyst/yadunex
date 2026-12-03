@@ -19,5 +19,9 @@ MANIFEST = ModuleManifest(
         Perm("department.unit.view", "View departments and organisational units", default_roles=VIEWERS),
         Perm("department.unit.configure", "Create, edit, move and archive departments"),
     ),
-    nav=(NavItem("departments", "Departments", "/academics/departments", "department.unit.view", "sitemap"),),
+    nav=(
+        NavItem(
+            "departments", "Departments", "/academics/departments", "department.unit.view", "sitemap", group="Academics"
+        ),
+    ),
 )
