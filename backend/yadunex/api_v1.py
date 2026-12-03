@@ -6,6 +6,7 @@ from rest_framework.routers import SimpleRouter
 
 from yadunex.modules.academics import api as academics_api
 from yadunex.modules.admissions import api as admissions_api
+from yadunex.modules.attendance import api as attendance_api
 from yadunex.modules.department import api as department_api
 from yadunex.modules.faculty import api as faculty_api
 from yadunex.modules.students import api as students_api
@@ -126,6 +127,11 @@ urlpatterns = [
     re_path(r"^students/imports:(?P<mode>preview|commit)$", students_api.ImportView.as_view()),
     path("students/me", students_api.MyStudentsView.as_view()),
     path("students/stats", students_api.StudentStatsView.as_view()),
+    path("attendance/register", attendance_api.RegisterView.as_view()),
+    path("attendance/sync", attendance_api.SyncView.as_view()),
+    path("attendance/my-classes", attendance_api.MyClassesView.as_view()),
+    path("attendance/sections/<uuid:pk>/summary", attendance_api.SectionSummaryView.as_view()),
+    path("attendance/students/<uuid:pk>/summary", attendance_api.StudentSummaryView.as_view()),
     path("admissions/stats", admissions_api.ApplicationStatsView.as_view()),
     re_path(
         r"^admissions/cycles/(?P<pk>[0-9a-f-]{36}):(?P<status>open|closed|draft)$",

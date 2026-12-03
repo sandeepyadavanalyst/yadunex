@@ -177,6 +177,11 @@ COMMANDS = {
 }
 # Endpoints without object ids: covered by dedicated tests (named here for the coverage meta-test).
 NON_ID_ENDPOINTS = {
+    "attendance/register": "tests/test_attendance.py::test_other_tenants_sections_are_invisible",
+    "attendance/sync": "tests/test_attendance.py::test_other_tenants_sections_are_invisible",
+    "attendance/sections/<uuid:pk>/summary": "tests/test_attendance.py::test_other_tenants_sections_are_invisible",
+    "attendance/students/<uuid:pk>/summary": "tests/test_attendance.py::test_other_tenants_sections_are_invisible",
+    "attendance/my-classes": "tests/test_attendance.py::test_my_classes_lists_what_the_teacher_can_take",
     "files": "tests/test_files_delivery.py::test_upload_and_download_by_uploader_only",
     "files/<uuid:pk>": "tests/test_files_delivery.py::test_upload_and_download_by_uploader_only",
     "files/<uuid:pk>/content": "tests/test_files_delivery.py::test_upload_and_download_by_uploader_only",
