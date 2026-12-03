@@ -73,20 +73,18 @@ class CoursesView(_Lms):
         today = timezone.localdate()
         years = AcademicYear.objects.filter(start_date__lte=today, end_date__gte=today).values_list("id", flat=True)
         base = SubjectOffering.objects.filter(section__academic_year_id__in=years).select_related(*OFFERING_SELECT)
-        f = self.authz.query_filter("lms.content.view", OFFERING_FIELDS)
-        g = self.authz.query_filter("lms.content.create", OFFERING_FIELDS)
-        staff_q = Q(pk__in=[])
-        for flt in (f, g):
-            if flt == ALL:
-                staff_q = Q()
-            elif flt != NONE and staff_q != Q():
-                staff_q |= flt
         family = family_sections(self.ctx.membership_id)
-        qs = (
-            base.filter(staff_q | Q(section_id__in=family.keys()))
-            .distinct()
-            .order_by("section__name", "subject__name")[:300]
-        )
+        grants = [self.authz.query_filter(code, OFFERING_FIELDS) for code in ("lms.content.view", "lms.content.create")]
+        if ALL in grants:
+            qs = base  # institute-wide staff see every course
+        else:
+            # NB: build from a real condition; Q() | x collapses to x and would drop the staff part.
+            q = Q(section_id__in=list(family.keys()))
+            for g in grants:
+                if g != NONE:
+                    q |= g
+            qs = base.filter(q)
+        qs = qs.distinct().order_by("section__name", "subject__name")[:300]
         published = dict(
             LmsItem.objects.filter(offering__in=qs, published=True)
             .values("offering_id")

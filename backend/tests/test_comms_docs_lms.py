@@ -231,6 +231,12 @@ def test_teacher_publishes_students_complete_progress_is_tracked(world):
     assert guardian.get(url).data["mode"] == "family"
     assert guardian.post(f"/api/v1/lms/items/{pub.data['id']}:complete").status_code == 403  # only the student
 
+    admin_courses = client_for(world.a_admin, institute_id=world.a.id).get("/api/v1/lms/courses").data["data"]
+    assert str(offering.id) in {c["offering_id"] for c in admin_courses}  # institute-wide staff see every course
+    teacher_courses = teacher.get("/api/v1/lms/courses").data["data"]
+    # The class teacher may edit every subject of their section, and nothing outside it.
+    assert str(offering.id) in {c["offering_id"] for c in teacher_courses if c["mode"] == "edit"}
+    assert {c["section"] for c in teacher_courses} == {p["section"].name}
     progress = teacher.get(f"/api/v1/lms/offerings/{offering.id}/progress").data
     assert progress["data"][0]["completed"] == [pub.data["id"]]
     assert student.get(f"/api/v1/lms/offerings/{offering.id}/progress").status_code == 403

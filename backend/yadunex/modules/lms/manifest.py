@@ -13,5 +13,5 @@ MANIFEST = ModuleManifest(
         ),
         Perm("lms.content.create", "Publish course content", default_roles=("coordinator", "campus_admin", "faculty")),
     ),
-    nav=(NavItem("lms", "Courses", "/lms", "lms.content.view", "graduation-cap", group="Academics"),),
+    nav=(NavItem("lms", "Courses", "/lms", "lms.course.view", "graduation-cap", group="Academics"),),
 )

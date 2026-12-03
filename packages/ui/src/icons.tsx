@@ -17,6 +17,10 @@ import {
   UserCheck,
   Users,
   Circle,
+  CalendarOff,
+  ClipboardCheck,
+  GraduationCap,
+  Megaphone,
 } from "lucide-react";
 
 
@@ -37,6 +41,10 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   settings: Settings,
   "credit-card": CreditCard,
   file: FileText,
+  "clipboard-check": ClipboardCheck,
+  "calendar-off": CalendarOff,
+  megaphone: Megaphone,
+  "graduation-cap": GraduationCap,
 };
 
 export function NavIcon({ name, ...props }: LucideProps & { name: string }) {

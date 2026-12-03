@@ -446,6 +446,165 @@ try {
   await resetPage.getByText("My children").waitFor();
   step("forgot password → emailed single-use link → new password → signed in");
 
+  // ---------------- Phase 6: operational ERP ----------------
+  const bff = (page, method, path, body) =>
+    page.evaluate(
+      async ([m, p, b]) => {
+        const r = await fetch(`/bff/${p}`, {
+          method: m,
+          headers: { "Content-Type": "application/json", "X-YX-Requested": "1" },
+          body: b === undefined ? undefined : JSON.stringify(b),
+        });
+        return { status: r.status, data: await r.json().catch(() => null) };
+      },
+      [method, path, body],
+    );
+  await web.goto(`${WEB}/`);
+  for (const code of ["attendance", "leave", "hr_attendance", "comms", "documents", "lms"]) {
+    const r = await bff(web, "POST", `modules/${code}:enable`, { with_dependencies: true });
+    expect(r.status === 200, `enable ${code}: ${r.status} ${JSON.stringify(r.data)}`);
+  }
+  const cfg = await bff(web, "PUT", "config/settings/attendance.alert_min_sessions", { value: 1, reason: "pilot: alert from the first absence" });
+  expect(cfg.status === 200, `config: ${cfg.status}`);
+  const sections = (await bff(web, "GET", "academics/sections?page_size=200")).data.data;
+  const g1a = sections.find((s) => s.name === "Grade 1 A");
+  step("operational modules enabled; alerts from the first recorded session");
+
+  // Take the register: Kabir absent (Isha is in Grade 2 A).
+  await web.goto(`${WEB}/attendance/take?section_id=${g1a.id}&date=${new Date().toISOString().slice(0, 10)}`);
+  await web.getByRole("radiogroup", { name: "Attendance for Kabir Rao" }).getByRole("radio", { name: "Absent" }).click();
+  await web.getByRole("button", { name: "Save register" }).click();
+  await web.getByText("Register saved").waitFor();
+  await web.screenshot({ path: `${OUT}/21-attendance-register.png` });
+  step("register taken on the web (one-tap statuses, saved through the sync endpoint)");
+
+  // The guardian is alerted (in-app; email too) and sees the child's attendance.
+  const kabirId = (await bff(resetPage, "GET", "students/me")).data.data.find((s) => s.profile.display_name === "Kabir Rao").id;
+  const guardianInbox = (await bff(resetPage, "GET", "me/notifications")).data.data;
+  expect(guardianInbox.some((n) => n.kind === "attendance.low" && n.title.includes("Kabir Rao")), "low-attendance alert reached the guardian");
+  await resetPage.goto(`${WEB}/attendance/students/${kabirId}`);
+  await resetPage.getByText(/below the required 75%/).waitFor();
+  await resetPage.screenshot({ path: `${OUT}/22-guardian-attendance.png` });
+  step("low-attendance alert reached the guardian, who sees the child's attendance");
+
+  // Announcement to Grade 1 A parents.
+  await web.goto(`${WEB}/comms`);
+  await web.getByRole("button", { name: "New announcement" }).click();
+  const ann = web.getByRole("dialog");
+  await ann.getByLabel("Section").selectOption({ label: `Grade 1 A · ${g1a.academic_year}` });
+  await ann.getByLabel("Title").fill("Parent-teacher meeting");
+  await ann.getByLabel("Message").fill("Saturday 10am in the main hall.");
+  await ann.getByText(/1 people/).waitFor(); // live audience preview
+  await ann.getByRole("button", { name: /Send to 1/ }).click();
+  await web.getByRole("heading", { name: "Parent-teacher meeting" }).waitFor();
+  await resetPage.goto(`${WEB}/comms`);
+  await resetPage.getByRole("link", { name: /Parent-teacher meeting/ }).click();
+  await resetPage.getByText("Saturday 10am in the main hall.").waitFor();
+  await web.reload();
+  await web.getByText("1 / 1").waitFor(); // read receipt in the sender's report
+  step("announcement to one section's parents: preview, in-app delivery, read receipt");
+
+  // Document for everyone, uploaded through the BFF (multipart) and downloaded by the guardian.
+  await web.goto(`${WEB}/documents`);
+  await web.getByRole("button", { name: "Publish document" }).click();
+  const pub = web.getByRole("dialog");
+  await pub.getByLabel("File").setInputFiles({ name: "calendar.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%school calendar") });
+  await pub.getByLabel("Title").fill("School calendar 2026-27");
+  await pub.getByLabel("Who can see it").selectOption("everyone");
+  await pub.getByRole("button", { name: "Publish" }).click();
+  await web.getByText("Document published").waitFor();
+  await resetPage.goto(`${WEB}/documents`);
+  const dl = resetPage.getByRole("link", { name: /Download .*School calendar 2026-27/ });
+  const href = await dl.getAttribute("href");
+  const file = await resetPage.evaluate(async (u) => {
+    const r = await fetch(u);
+    return { status: r.status, type: r.headers.get("content-type"), nosniff: r.headers.get("x-content-type-options"), body: await r.text() };
+  }, href);
+  expect(file.status === 200 && file.type === "application/pdf" && file.nosniff === "nosniff" && file.body.startsWith("%PDF"), `download: ${JSON.stringify(file).slice(0, 200)}`);
+  step("document uploaded and downloaded through the BFF (bytes intact, nosniff)");
+
+  // LMS: notes for English in Grade 1 A; the guardian reads them.
+  const course = (await bff(web, "GET", "lms/courses")).data.data.find((c) => c.section === "Grade 1 A" && c.subject === "English");
+  await web.goto(`${WEB}/lms/${course.offering_id}`);
+  await web.getByRole("button", { name: "Add content" }).click();
+  const add = web.getByRole("dialog");
+  await add.getByLabel("Title").fill("Phonics week 1");
+  await add.getByLabel("Notes").fill("Practise the short vowel sounds with the worksheet.");
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await web.getByText("Content added").waitFor();
+  await resetPage.goto(`${WEB}/lms/${course.offering_id}`);
+  await resetPage.getByText("Practise the short vowel sounds").waitFor();
+  step("course content published; guardians can follow along");
+
+  // Leave: apply with balances shown.
+  await web.goto(`${WEB}/leave`);
+  await web.getByRole("button", { name: "Apply for leave" }).click();
+  const lv = web.getByRole("dialog");
+  const monday = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
+    return d.toISOString().slice(0, 10);
+  })();
+  await lv.getByLabel("From").fill(monday);
+  await lv.getByLabel("Reason").fill("Family function");
+  await lv.getByRole("button", { name: "Send request" }).click();
+  await web.getByText("Leave requested").waitFor();
+  await web.getByText("1 pending").first().waitFor();
+  step("leave applied; balance shows it as pending");
+
+  for (const theme of ["light", "dark"]) {
+    await web.evaluate((t) => localStorage.setItem("yx.theme", t), theme);
+    for (const path of [
+      "/attendance", `/attendance/take?section_id=${g1a.id}&date=${new Date().toISOString().slice(0, 10)}`, "/attendance?tab=registers",
+      "/leave", "/hr/attendance", "/comms", "/documents", "/lms", `/lms/${course.offering_id}`,
+    ]) {
+      await web.goto(`${WEB}${path}`);
+      await web.getByRole("main").waitFor();
+      await web.waitForLoadState("networkidle");
+      await axe(web, `${path} (${theme})`);
+    }
+  }
+  await web.evaluate(() => localStorage.setItem("yx.theme", "light"));
+  step("axe-core: Phase 6 pages pass WCAG 2.1 AA checks in both themes");
+
+  // Mobile offline queue against the real API: taken offline, flushed online, a lost response replayed safely.
+  const { createAttendanceQueue, memoryQueueStore } = await import("../apps/mobile/src/attendance/queue.ts");
+  const teacherPhone = createSessionClient({ baseUrl: "http://127.0.0.1:8000", store: memoryStore(), clientType: "android", deviceName: "Teacher phone" });
+  await teacherPhone.login("principal@sunrise.test", "Sunrise-Principal-1!");
+  const inst = (await teacherPhone.get("me/context")).memberships[0].institute_id;
+  await teacherPhone.switchInstitute(inst);
+  const day = new Date().toISOString().slice(0, 10);
+  const reg = await teacherPhone.get("attendance/register", { section_id: g1a.id, date: day });
+  let network = "down";
+  let dropOnce = false;
+  const qstore = memoryQueueStore();
+  const queue = createAttendanceQueue({
+    store: qstore,
+    newId: () => crypto.randomUUID(),
+    send: async (ops) => {
+      if (network === "down") throw new TypeError("Network request failed");
+      const res = (await teacherPhone.post("attendance/sync", { ops })).results;
+      if (dropOnce) {
+        dropOnce = false;
+        throw new TypeError("connection reset"); // the server applied it, the phone never heard back
+      }
+      return res;
+    },
+  });
+  const kabirMark = reg.students.find((s) => s.name === "Kabir Rao").student_id;
+  await queue.enqueue({ section_id: g1a.id, date: day, marks: [{ student_id: kabirMark, status: "late" }], base_version: reg.version }, "Grade 1 A");
+  expect((await queue.flush()).offline === true && qstore.value.pending.length === 1, "kept on the phone while offline");
+  network = "up";
+  dropOnce = true;
+  expect((await queue.flush()).offline === true, "response lost after the server applied it");
+  const afterDrop = await teacherPhone.get("attendance/register", { section_id: g1a.id, date: day });
+  const report = await queue.flush();
+  const afterReplay = await teacherPhone.get("attendance/register", { section_id: g1a.id, date: day });
+  expect(report.applied === 1 && qstore.value.pending.length === 0, "queue drained");
+  expect(afterReplay.version === afterDrop.version, "the replay didn't apply twice");
+  expect(afterReplay.students.find((s) => s.name === "Kabir Rao").status === "late", "offline mark landed");
+  step("mobile offline queue: offline save, lost response, idempotent replay against the real API");
+
   await web.evaluate(() => localStorage.setItem("yx.theme", "light"));
 
   // ---------------- Security checks from the browser ----------------

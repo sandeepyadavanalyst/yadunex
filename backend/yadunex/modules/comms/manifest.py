@@ -8,6 +8,21 @@ MANIFEST = ModuleManifest(
     tier="core",
     depends_on={"students": SOFT, "academics": SOFT, "documents": SOFT},
     permissions=(
+        Perm(
+            "comms.inbox.view",
+            "Read announcements sent to you",
+            default_roles=(
+                "director",
+                "coordinator",
+                "campus_admin",
+                "finance_manager",
+                "exam_controller",
+                "inventory_manager",
+                "faculty",
+                "student",
+                "guardian",
+            ),
+        ),
         Perm("comms.announcement.create", "Send announcements (to the audiences in your scope)", default_roles=SENDERS),
         Perm(
             "comms.announcement.view",
@@ -21,5 +36,5 @@ MANIFEST = ModuleManifest(
             default_roles=("director", "campus_admin", "coordinator"),
         ),
     ),
-    nav=(NavItem("comms", "Announcements", "/comms", "comms.announcement.create", "megaphone"),),
+    nav=(NavItem("comms", "Announcements", "/comms", "comms.inbox.view", "megaphone"),),
 )

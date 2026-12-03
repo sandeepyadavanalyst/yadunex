@@ -508,3 +508,201 @@ export interface PublicAdmissions {
 
 export interface FacultyRow { id: string; employee_no: string; designation: string; status: string; org_unit: string | null; joined_on: string | null; campus_ids: string[]; teaching_load: number | null; membership_id: string; display_name: string; email: string }
 export interface StaffRow { id: string; employee_no: string; designation: string; status: string; org_unit: string | null; campus_id: string | null; reports_to_id: string | null; membership_id: string; display_name: string; email: string }
+
+// --- Phase 6 -------------------------------------------------------------------------------------------------
+export interface StoredFileRef {
+  id: string;
+  name: string;
+  content_type: string;
+  size: number;
+  purpose: string;
+  created_at: string;
+  url: string;
+}
+
+export type AttendanceStatus = "present" | "absent" | "late" | "excused";
+
+export interface AttendanceRegister {
+  session_id: string | null;
+  version: number;
+  taken: boolean;
+  section: { id: string; name: string; academic_year: string };
+  offering_id: string | null;
+  date: string;
+  period: number;
+  mode: "daily" | "period";
+  can_mark: boolean;
+  needs_reason: boolean;
+  students: { student_id: string; name: string; roll_no: string; status: AttendanceStatus | null; note: string }[];
+}
+
+export interface AttendanceOp {
+  op_id: string;
+  section_id: string;
+  offering_id?: string | null;
+  date: string;
+  period?: number;
+  marks: { student_id: string; status: AttendanceStatus; note?: string }[];
+  base_version?: number | null;
+  force?: boolean;
+  reason?: string;
+}
+
+export interface AttendanceOpResult {
+  op_id: string;
+  status: "applied" | "conflict" | "rejected" | "retry";
+  replayed?: boolean;
+  code?: string;
+  message?: string;
+  session_id?: string;
+  version?: number;
+  changed?: number;
+  conflicts?: { student_id: string; server_status: AttendanceStatus; client_status: AttendanceStatus }[];
+}
+
+export interface MyClass {
+  section_id: string;
+  section: string;
+  offering_id: string | null;
+  subject: string | null;
+  taken: boolean;
+  student_count: number;
+}
+
+export interface AttendanceTotals {
+  present: number;
+  absent: number;
+  late: number;
+  excused: number;
+  sessions: number;
+  percentage: string | null;
+}
+
+export interface SectionAttendanceSummary {
+  section: { id: string; name: string };
+  from: string;
+  to: string;
+  threshold: number;
+  registers_taken: number;
+  data: (AttendanceTotals & { student_id: string; name: string; roll_no: string })[];
+}
+
+export interface StudentAttendanceSummary {
+  student: { id: string; name: string };
+  from: string;
+  to: string;
+  threshold: number;
+  totals: AttendanceTotals;
+  monthly: { month: string; percentage: string | null }[];
+  recent: { date: string; status: AttendanceStatus; note: string; subject: string | null }[];
+}
+
+export interface LeaveType {
+  id: string;
+  code: string;
+  name: string;
+  annual_quota: string | null;
+  paid: boolean;
+  requires_attachment: boolean;
+  active: boolean;
+}
+
+export interface LeaveBalance {
+  leave_type_id: string;
+  code: string;
+  name: string;
+  quota: string | null;
+  used: string;
+  pending: string;
+  available: string | null;
+  requires_attachment: boolean;
+}
+
+export interface LeaveRequestRow {
+  id: string;
+  membership_id: string;
+  name: string;
+  leave_type: { id: string; name: string; code: string };
+  start_date: string;
+  end_date: string;
+  half_day: boolean;
+  days: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  attachment: { id: string; name: string } | null;
+  decision_note: string;
+  decided_at: string | null;
+  created_at: string;
+}
+
+export interface StaffDayRow {
+  membership_id: string;
+  name: string;
+  member_type: string;
+  status: "present" | "absent" | "half_day" | "on_leave" | null;
+  check_in: string | null;
+  check_out: string | null;
+  source: string | null;
+  on_leave: boolean;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  scope_type: "institute" | "campus" | "section";
+  scope_id: string | null;
+  scope_label: string;
+  groups: ("students" | "guardians" | "staff")[];
+  channels: ("email" | "sms" | "push")[];
+  sent_at: string;
+  sent_by: string;
+  attachment: { id: string; name: string } | null;
+  read_at: string | null;
+  report?: {
+    recipients: number;
+    in_app: { total: number; read: number };
+    channels: Record<string, Partial<Record<"sent" | "failed" | "no_address", number>>>;
+  };
+}
+
+export interface AudiencePreview {
+  recipients: number;
+  in_app: number;
+  channels: Record<string, { reachable: number; unreachable: number; allowance: number | null; used: number; fits: boolean }>;
+}
+
+export interface DocumentRow {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  scope_type: "institute" | "campus" | "section";
+  scope_id: string | null;
+  scope_label: string;
+  audience: "staff" | "everyone";
+  file: StoredFileRef;
+  published_by: string;
+  created_at: string;
+}
+
+export interface LmsCourse {
+  offering_id: string;
+  subject: string;
+  section: string;
+  items: number;
+  completed: number | null;
+  mode: "edit" | "staff" | "learner" | "family" | null;
+}
+
+export interface LmsItem {
+  id: string;
+  title: string;
+  kind: "text" | "link" | "file";
+  body: string;
+  url: string;
+  file: StoredFileRef | null;
+  position: number;
+  published: boolean;
+  completed: boolean | null;
+}

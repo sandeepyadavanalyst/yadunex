@@ -43,6 +43,14 @@ const SEGMENT_LABELS: Record<string, string> = {
   people: "People",
   profile: "Profile",
   notifications: "Notifications",
+  attendance: "Attendance",
+  students: "Students",
+  take: "Register",
+  comms: "Announcements",
+  documents: "Documents",
+  lms: "Courses",
+  leave: "Leave",
+  hr: "Staff",
 };
 
 const looksLikeId = (s: string) => /^[0-9a-f-]{32,36}$/i.test(s);
