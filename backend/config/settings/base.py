@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "yadunex.modules.admissions",
     "yadunex.modules.faculty",
     "yadunex.modules.attendance",
+    "yadunex.modules.hr",
 ]
 
 MIDDLEWARE = [

@@ -177,6 +177,13 @@ COMMANDS = {
 }
 # Endpoints without object ids: covered by dedicated tests (named here for the coverage meta-test).
 NON_ID_ENDPOINTS = {
+    "leave/types": "tests/test_leave_hr.py::test_separation_of_duties_and_scope",
+    "leave/balances": "tests/test_leave_hr.py::test_separation_of_duties_and_scope",
+    "leave/requests": "tests/test_leave_hr.py::test_separation_of_duties_and_scope",
+    "^leave/requests/(?P<pk>[0-9a-f-]{36}):(?P<action>approve|reject|cancel)$": "tests/test_leave_hr.py::test_separation_of_duties_and_scope",
+    "^hr/attendance:check-(?P<direction>in|out)$": "tests/test_leave_hr.py::test_staff_check_in_out_and_day_register",
+    "hr/attendance/me": "tests/test_leave_hr.py::test_staff_check_in_out_and_day_register",
+    "hr/attendance/day": "tests/test_leave_hr.py::test_staff_check_in_out_and_day_register",
     "attendance/register": "tests/test_attendance.py::test_other_tenants_sections_are_invisible",
     "attendance/sync": "tests/test_attendance.py::test_other_tenants_sections_are_invisible",
     "attendance/sections/<uuid:pk>/summary": "tests/test_attendance.py::test_other_tenants_sections_are_invisible",

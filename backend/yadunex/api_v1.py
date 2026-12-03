@@ -9,6 +9,7 @@ from yadunex.modules.admissions import api as admissions_api
 from yadunex.modules.attendance import api as attendance_api
 from yadunex.modules.department import api as department_api
 from yadunex.modules.faculty import api as faculty_api
+from yadunex.modules.hr import api as hr_api
 from yadunex.modules.students import api as students_api
 from yadunex.modules.timetable import api as timetable_api
 from yadunex.platform_core.audit.api import AuditLogViewSet
@@ -127,6 +128,15 @@ urlpatterns = [
     re_path(r"^students/imports:(?P<mode>preview|commit)$", students_api.ImportView.as_view()),
     path("students/me", students_api.MyStudentsView.as_view()),
     path("students/stats", students_api.StudentStatsView.as_view()),
+    path("leave/types", hr_api.LeaveTypesView.as_view()),
+    path("leave/balances", hr_api.BalancesView.as_view()),
+    path("leave/requests", hr_api.LeaveRequestsView.as_view()),
+    re_path(
+        r"^leave/requests/(?P<pk>[0-9a-f-]{36}):(?P<action>approve|reject|cancel)$", hr_api.LeaveDecisionView.as_view()
+    ),
+    re_path(r"^hr/attendance:check-(?P<direction>in|out)$", hr_api.CheckView.as_view()),
+    path("hr/attendance/me", hr_api.MyStaffAttendanceView.as_view()),
+    path("hr/attendance/day", hr_api.DayRegisterView.as_view()),
     path("attendance/register", attendance_api.RegisterView.as_view()),
     path("attendance/sync", attendance_api.SyncView.as_view()),
     path("attendance/my-classes", attendance_api.MyClassesView.as_view()),
