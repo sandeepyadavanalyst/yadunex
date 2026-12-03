@@ -293,14 +293,19 @@ def request_password_reset(identifier: str) -> None:
     never reveals whether an account exists (the caller always answers 202)."""
     import secrets
 
-    from django.core.mail import send_mail
+    from yadunex.platform_core.common.mail import send_mail_detached
 
     user = find_user(identifier)
     if user is None or not user.is_active or not user.email:
         security_event("password_reset_unknown", identifier=_identifier_hash(identifier))
         return
-    raw = secrets.token_urlsafe(32)
     now = timezone.now()
+    # One email per account per cooldown: the per-IP rate limit alone lets many IPs flood one inbox.
+    cooldown = timedelta(seconds=_cfg("PASSWORD_RESET_COOLDOWN_SECONDS"))
+    if PasswordResetToken.objects.filter(user=user, created_at__gt=now - cooldown).exists():
+        security_event("password_reset_cooldown", user=user.id)
+        return
+    raw = secrets.token_urlsafe(32)
     with transaction.atomic():
         # Only the newest link works.
         PasswordResetToken.objects.filter(user=user, used_at__isnull=True).update(used_at=now)
@@ -313,7 +318,7 @@ def request_password_reset(identifier: str) -> None:
         minutes = _cfg("PASSWORD_RESET_TTL_MINUTES")
         email = user.email
         transaction.on_commit(
-            lambda: send_mail(
+            lambda: send_mail_detached(
                 subject="Reset your YADUNEX password",
                 message=(
                     "Someone asked to reset the password for your YADUNEX account.\n\n"

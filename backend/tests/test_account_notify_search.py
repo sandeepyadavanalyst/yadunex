@@ -63,13 +63,47 @@ def test_only_the_newest_reset_link_works_and_links_expire(world, django_capture
 
     forgot("admin@alpha.test", django_capture_on_commit_callbacks)
     first = reset_token("admin@alpha.test")
+    PasswordResetToken.objects.update(created_at=timezone.now() - timedelta(minutes=2))  # past the cooldown
     forgot("admin@alpha.test", django_capture_on_commit_callbacks)
     second = reset_token("admin@alpha.test")
+    assert second != first
     url = "/api/v1/auth/password/reset"
     assert APIClient().post(url, {"token": first, "password": NEW_PASSWORD}, format="json").status_code == 404
     PasswordResetToken.objects.filter(used_at__isnull=True).update(expires_at=timezone.now() - timedelta(minutes=1))
     assert APIClient().post(url, {"token": second, "password": NEW_PASSWORD}, format="json").status_code == 404
     assert APIClient().post(url, {"token": "garbage", "password": NEW_PASSWORD}, format="json").status_code == 404
+
+
+def test_reset_requests_for_one_account_are_rate_limited(world, django_capture_on_commit_callbacks):
+    """Many IPs can't flood one inbox: one email per account per cooldown, with the same 202 every time."""
+    sent = lambda: sum("Reset your YADUNEX password" in m.subject for m in mail.outbox)  # noqa: E731
+    first = forgot("admin@alpha.test", django_capture_on_commit_callbacks)
+    again = forgot("admin@alpha.test", django_capture_on_commit_callbacks)
+    assert first.status_code == again.status_code == 202 and first.data == again.data
+    assert sent() == 1
+
+
+def test_reset_mail_is_sent_off_the_request_thread(world, settings, monkeypatch, django_capture_on_commit_callbacks):
+    """A synchronous SMTP call only for real accounts would let response time reveal which accounts exist."""
+    from yadunex.platform_core.common import mail as yx_mail
+
+    settings.YX_MAIL_DETACHED = True
+    started = []
+
+    class FakeThread:
+        def __init__(self, target, name, daemon):
+            assert daemon
+            started.append(target)
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(yx_mail.threading, "Thread", FakeThread)
+    assert forgot("admin@alpha.test", django_capture_on_commit_callbacks).status_code == 202
+    resets = lambda: [m for m in mail.outbox if "Reset your YADUNEX password" in m.subject]  # noqa: E731
+    assert len(started) == 1 and not resets()  # handed to a thread, not sent inline
+    started[0]()
+    assert reset_token("admin@alpha.test")
 
 
 # --- change password, profile, preferences -----------------------------------------------------------------

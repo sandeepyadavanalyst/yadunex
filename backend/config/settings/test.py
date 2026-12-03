@@ -6,6 +6,7 @@ DATABASES["default"]["TEST"] = {"NAME": "test_yadunex"}  # noqa: F405
 DATABASES["owner"]["TEST"] = {"NAME": "test_yadunex"}  # noqa: F405
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+YX_MAIL_DETACHED = False  # deterministic outbox in unit tests
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]  # speed only; prod uses Argon2id
 YX_FIELD_ENCRYPTION_KEY = "dGVzdC1vbmx5LWZpZWxkLWtleS0wMTIzNDU2Nzg5MDE="
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"auth": "1000/min", "user": "10000/min"}  # noqa: F405

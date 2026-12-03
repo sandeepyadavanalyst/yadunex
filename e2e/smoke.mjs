@@ -420,11 +420,15 @@ try {
   await resetPage.getByLabel("Email", { exact: true }).fill("ravi@parents.test");
   await resetPage.getByRole("button", { name: "Send reset link" }).click();
   await resetPage.getByText(/we've emailed a link/).waitFor();
-  const resetToken = (() => {
-    for (const f of readdirSync(MAIL_DIR).sort().reverse()) {
-      const body = readFileSync(join(MAIL_DIR, f), "utf8").replace(/=\r?\n/g, "");
-      const m = body.match(/reset-password\?token=([^\s]+)/);
-      if (m && body.includes("ravi@parents.test")) return m[1];
+  // The reset mail is delivered off the request thread (no timing oracle), so wait for it to arrive.
+  const resetToken = await (async () => {
+    for (let i = 0; i < 50; i++) {
+      for (const f of readdirSync(MAIL_DIR).sort().reverse()) {
+        const body = readFileSync(join(MAIL_DIR, f), "utf8").replace(/=\r?\n/g, "");
+        const m = body.match(/reset-password\?token=([^\s]+)/);
+        if (m && body.includes("ravi@parents.test")) return m[1];
+      }
+      await new Promise((r) => setTimeout(r, 200));
     }
     throw new Error("no reset mail");
   })();

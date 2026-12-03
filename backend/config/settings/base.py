@@ -105,6 +105,7 @@ YX_AUTH = {
     "PLATFORM_REQUIRE_MFA": True,
     "INVITE_TTL_DAYS": 7,
     "PASSWORD_RESET_TTL_MINUTES": 60,
+    "PASSWORD_RESET_COOLDOWN_SECONDS": 60,
 }
 # Fernet key (urlsafe base64, 32 bytes) for field-level encryption of secrets (MFA seeds, gov IDs).
 YX_FIELD_ENCRYPTION_KEY = env("YX_FIELD_ENCRYPTION_KEY")
@@ -148,6 +149,8 @@ USE_I18N = True
 USE_TZ = True
 
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+# Account-sensitive mail (password reset) is sent off the request thread; see common/mail.py.
+YX_MAIL_DETACHED = True
 DEFAULT_FROM_EMAIL = env("YX_DEFAULT_FROM_EMAIL", "no-reply@yadunex.app")
 
 LOGGING = {
