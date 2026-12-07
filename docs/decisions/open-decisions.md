@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.5 |
+| Version | 1.6 |
 | Date | 2026-12-07 |
 | Owner | Product owner (user) |
-| Status | **19 approved. 9 awaiting approval. All *Gate: Architecture* decisions are approved (2026-12-07).** Remaining decisions are Phase or Commercial gates. Explicit approval of the approval pack sections without a decision ID (module boundaries, API architecture, security architecture, deployment/DR) is still requested before any code work. |
+| Status | **Architecture approved 2026-12-07.** 19 of 28 decisions approved, plus approval pack sections 8–11. 9 Phase/Commercial decisions open. Next step per DEC-001 (B): conformance review of existing code (documentation) before any code change. |
 
 > **Rule (CLAUDE.md §2, §11):** no application code, migrations, dependency installation or framework initialisation until the decisions marked **Gate: Architecture** are approved. A recommendation is not a decision. Approved decisions are never changed silently: changes need a new entry that references the old one.
 
@@ -189,6 +189,7 @@ Open; docs use `yadunex.app` as a placeholder.
 | 2026-12-07 | DEC-025 | **Tenant registration:** public form → email and phone verification → platform review (legitimacy, duplicates) → approval or recorded rejection → idempotent automatic provisioning from a chosen template → Institute Owner invitation. Platform staff may also create tenants directly (sales-led). | User | Recorded as ADR-018 |
 | 2026-12-07 | DEC-026 | **Organization layer deferred.** Each institute is its own tenant; multi-institute groups (trusts) and consolidated group reporting are a later feature. | User | `docs/03` §3–§4 organization concept and FR-TEN-004 (deferred); recorded as ADR-019 |
 | 2026-12-07 | DEC-027 | **Mobile offline scope:** offline capture only for attendance; offline read caches for timetable, own profile, announcements and published results; everything else requires connectivity. Offline writes are idempotent and re-authorized at sync time. | User | Narrows `docs/09` §5.7 (drops offline assignment-submission drafts); recorded as ADR-020 |
+| 2026-12-07 | PACK-08–11 | **Approval pack checklist items 8–11 approved as recommended:** module boundaries and data ownership (`component-architecture.md`), API architecture and OpenAPI plan (pack §15, `tenant-request-lifecycle.md`), security architecture and threat model (pack §16, `docs/security/tenant-threat-model.md`), deployment/backup/DR targets (pack §17: India primary + DR region, RPO ≤ 15 min, RTO ≤ 30 min instance / ≤ 4 h region, PITR 35 days, quarterly restore drills). Cloud provider/region remains DEC-011. **With this, the architecture is approved.** | User | — |
 
 ## 5. Documentation-process log
 
@@ -218,3 +219,4 @@ Changes made to documentation in this session. These are documentation actions, 
 | 2026-12-07 | ADR-003 marked Accepted; ADR-002 addendum (DEC-004); ADR-015 (branch terminology) and ADR-016 (launch market) added; resolved notices in `docs/00` D1/D4 and `docs/01` A1/A2; approval pack status updated | `docs/adr/`, `docs/00-REVIEW-SUMMARY.md`, `docs/01-PRD.md`, `docs/architecture/architecture-approval-pack.md`, `docs/architecture/technology-stack-recommendation.md` |
 | 2026-12-07 | Recorded approval of DEC-022, DEC-025, DEC-026, DEC-027; architecture gate decisions complete | this file |
 | 2026-12-07 | ADR-017 to ADR-020 added; superseded/deferred notices in `docs/01` §7, `docs/02` FR-TEN-004, `docs/03` §3, `docs/09` §5.7; approval pack status and checklist updated | `docs/adr/`, `docs/01-PRD.md`, `docs/02-SRS.md`, `docs/03-multi-tenant-architecture.md`, `docs/09-api-architecture.md`, `docs/architecture/architecture-approval-pack.md` |
+| 2026-12-07 | Recorded approval of pack sections 8–11; architecture approval complete; status set to Approved on system context, component architecture, tenant request lifecycle and threat model; `CLAUDE.md` approval note updated | this file, `docs/architecture/*.md`, `docs/security/tenant-threat-model.md`, `CLAUDE.md` |

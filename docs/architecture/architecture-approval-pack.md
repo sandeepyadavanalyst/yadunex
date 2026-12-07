@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.0 |
+| Version | 1.1 |
 | Date | 2026-12-07 |
-| Status | **ARCHITECTURE DECISIONS APPROVED (2026-12-07).** All 19 *Gate: Architecture* decisions approved: DEC-001 (B), 002–010, 013, 015–018, 022, 025–027. Phase/commercial decisions (DEC-011, 012, 014, 019–021, 023, 024, 028) remain open. Checklist items 8–11 await explicit confirmation (§23). |
+| Status | **ARCHITECTURE APPROVED (2026-12-07)** by the user: all 19 *Gate: Architecture* decisions and checklist items 8–11 (§23). Open items that do not block the architecture: DEC-011 (cloud provider/region), DEC-012, DEC-014, DEC-019–021, DEC-023, DEC-024, DEC-028. Per DEC-001 (B), the conformance review of existing code precedes any code change. |
 | Governing instructions | [`/CLAUDE.md`](../../CLAUDE.md) |
 | Decisions to approve | [open-decisions.md](../decisions/open-decisions.md) (28 decisions) |
 
@@ -739,10 +739,10 @@ DEC-001 (existing code), DEC-002 (canonical repo), DEC-003 (tenancy model), DEC-
 | 5 | Roles and scopes (DEC-006 ✅, DEC-007 ✅, DEC-008 ✅) | ☑ |
 | 6 | Subscription lifecycle with no automatic deletion (DEC-013 ✅, DEC-025 ✅; DEC-014 commercial, open) | ◐ |
 | 7 | Academic configuration model (DEC-015 ✅) | ☑ |
-| 8 | Module boundaries and data ownership ([component-architecture.md](component-architecture.md)) | ☐ |
-| 9 | API architecture and OpenAPI plan (§15) | ☐ |
-| 10 | Security architecture and threat model (§16) | ☐ |
-| 11 | Deployment, backup and DR targets (§17, DEC-011) | ☐ |
+| 8 | Module boundaries and data ownership ([component-architecture.md](component-architecture.md)) ✅ approved 2026-12-07 | ☑ |
+| 9 | API architecture and OpenAPI plan (§15) ✅ approved 2026-12-07 | ☑ |
+| 10 | Security architecture and threat model (§16) ✅ approved 2026-12-07 | ☑ |
+| 11 | Deployment, backup and DR targets (§17) ✅ approved 2026-12-07; provider/region DEC-011 open | ◐ |
 | 12 | Technology stack (DEC-017 ✅, DEC-018 ✅) | ☑ |
 | 13 | MVP scope and acceptance criteria (DEC-016 ✅, DEC-022 ✅) | ☑ |
 

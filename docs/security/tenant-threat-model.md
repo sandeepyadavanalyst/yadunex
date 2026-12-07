@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 (for user review) |
 | Date | 2026-12-07 |
-| Status | **Draft. Not approved.** |
+| Status | **Approved 2026-12-07** (approval pack §23 item 10). Legal points remain subject to legal review (DEC-023). |
 | Method | STRIDE per trust boundary + tenant-specific abuse cases |
 | Inputs | [system-context.md](../architecture/system-context.md) §5 (trust boundaries), [tenant-request-lifecycle.md](../architecture/tenant-request-lifecycle.md), `docs/03` §5 and §7 |
 

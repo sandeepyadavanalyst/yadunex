@@ -23,6 +23,8 @@ You may create and update Markdown documentation, architecture diagrams, Mermaid
 If asked to start coding before approval, explain which architecture decisions remain unresolved and request approval.
 
 > Approval status is tracked in [`docs/decisions/open-decisions.md`](docs/decisions/open-decisions.md). Read it at the start of every session.
+>
+> **Status (2026-12-07): architecture APPROVED by the user** ([approval pack](docs/architecture/architecture-approval-pack.md)). Per DEC-001 (B), existing code stays frozen until the conformance review is complete and the user authorises specific remediation or feature work. Phase-gated decisions (e.g. DEC-011 region, DEC-012 payments, DEC-023 children's data) must be approved before the work they gate.
 
 ## 3. Product Definition
 YADUNEX is a multi-tenant SaaS platform serving independently registered educational institutes.

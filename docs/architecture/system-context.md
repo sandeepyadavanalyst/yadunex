@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 (for user review) |
 | Date | 2026-12-07 |
-| Status | **Proposed. Not approved.** |
+| Status | **Approved 2026-12-07** (approval pack §23 item 8–10). |
 | Parent | [architecture-approval-pack.md](architecture-approval-pack.md) §4 |
 
 ## 1. Purpose
