@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 |
 | Date | 2026-12-07 |
-| Status | **PARTIALLY APPROVED.** Approved 2026-12-07: DEC-001 (B), DEC-002, DEC-003, DEC-005, DEC-007, DEC-008, DEC-009, DEC-013, DEC-015, DEC-016, DEC-018. All other content remains proposed. |
+| Status | **PARTIALLY APPROVED.** Approved 2026-12-07: DEC-001 (B), DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-008, DEC-009, DEC-010, DEC-013, DEC-015, DEC-016, DEC-017, DEC-018. All other content remains proposed. |
 | Governing instructions | [`/CLAUDE.md`](../../CLAUDE.md) |
 | Decisions to approve | [open-decisions.md](../decisions/open-decisions.md) (28 decisions) |
 
@@ -733,17 +733,17 @@ DEC-001 (existing code), DEC-002 (canonical repo), DEC-003 (tenancy model), DEC-
 | # | Item | Approved? |
 |---|---|---|
 | 1 | Governance: existing code frozen and reviewed before reuse (DEC-001 ✅, DEC-002 ✅) | ☑ |
-| 2 | Tenancy: shared DB + shared schema + `tenant_id` + RLS, hybrid later (DEC-003 ✅ approved, DEC-004 open) | ◐ |
+| 2 | Tenancy: shared DB + shared schema + `tenant_id` + RLS, hybrid later (DEC-003 ✅, DEC-004 ✅) | ☑ |
 | 3 | Isolation hardening set (DEC-009 ✅) | ☑ |
 | 4 | Identity & membership model (DEC-005 ✅) | ☑ |
-| 5 | Roles and scopes (DEC-007 ✅, DEC-008 ✅; DEC-006 open) | ◐ |
+| 5 | Roles and scopes (DEC-006 ✅, DEC-007 ✅, DEC-008 ✅) | ☑ |
 | 6 | Subscription lifecycle with no automatic deletion (DEC-013 ✅ approved, DEC-014 and DEC-025 open) | ◐ |
 | 7 | Academic configuration model (DEC-015 ✅) | ☑ |
 | 8 | Module boundaries and data ownership ([component-architecture.md](component-architecture.md)) | ☐ |
 | 9 | API architecture and OpenAPI plan (§15) | ☐ |
 | 10 | Security architecture and threat model (§16) | ☐ |
 | 11 | Deployment, backup and DR targets (§17, DEC-011) | ☐ |
-| 12 | Technology stack (DEC-018 ✅ approved; DEC-017 open) | ◐ |
+| 12 | Technology stack (DEC-017 ✅, DEC-018 ✅) | ☑ |
 | 13 | MVP scope and acceptance criteria (DEC-016 ✅ approved; DEC-022 open) | ◐ |
 
 **STOP.** Implementation does not resume until the user explicitly approves this pack (in whole or with recorded amendments).

@@ -163,10 +163,13 @@ Full detail is in `12-development-roadmap.md`.
 | ID | Assumption | Impact if wrong |
 |---|---|---|
 | A1 | Primary launch market is unspecified. The design must support multi-currency, multi-language, multi-timezone and pluggable tax/payment providers. | Localization and compliance scope |
+
 | A2 | The mobile stack is React Native (see ADR-003; the brief said "React Native with Flutter"). | Mobile team composition |
 | A3 | The initial deployment is a single cloud region. Data residency comes later via regional stacks. | Enterprise deals in regulated regions |
 | A4 | Payroll and full GL accounting are out of scope for v1. | Finance module scope |
 | A5 | One person = one global login identity. Tenant-specific profiles are separate per institute. | Identity model |
+
+> **Resolved 2026-12-07:** A1 by DEC-010 / ADR-016 (India, Maharashtra first); A2 by DEC-017 / ADR-003 (React Native with Expo).
 
 ## 12. Risks
 

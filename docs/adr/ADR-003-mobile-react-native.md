@@ -1,6 +1,6 @@
 # ADR-003: Mobile stack: React Native (Expo, TypeScript), not "React Native with Flutter"
 
-- Status: Proposed (needs stakeholder confirmation)
+- Status: **Accepted** (2026-12-07, DEC-017, approved by the user)
 - Date: 2026-12-02
 
 ## Context

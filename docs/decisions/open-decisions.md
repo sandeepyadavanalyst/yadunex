@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.3 |
+| Version | 1.4 |
 | Date | 2026-12-07 |
 | Owner | Product owner (user) |
-| Status | **11 approved (DEC-001, DEC-002, DEC-003, DEC-005, DEC-007, DEC-008, DEC-009, DEC-013, DEC-015, DEC-016, DEC-018). 17 awaiting approval.** Code work remains blocked until all *Gate: Architecture* decisions are approved. |
+| Status | **15 approved (DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-008, DEC-009, DEC-010, DEC-013, DEC-015, DEC-016, DEC-017, DEC-018). 13 awaiting approval.** Code work remains blocked until all *Gate: Architecture* decisions are approved. |
 
 > **Rule (CLAUDE.md §2, §11):** no application code, migrations, dependency installation or framework initialisation until the decisions marked **Gate: Architecture** are approved. A recommendation is not a decision. Approved decisions are never changed silently: changes need a new entry that references the old one.
 
@@ -25,20 +25,20 @@ Gate legend: **Architecture** = must be decided before any code work resumes. **
 | DEC-001 | Status of existing code (Phases 2–6) | **B: freeze, keep as reference, conformance review before reuse** | Architecture | **Approved 2026-12-07 (Option B)** |
 | DEC-002 | Canonical repository (`yadunex` vs `yadunexgen`) | `yadunex` canonical; review `yadunexgen` content separately | Architecture | **Approved 2026-12-07** |
 | DEC-003 | Multi-tenancy model | **Shared PostgreSQL DB + shared schema + `tenant_id` + RLS** | Architecture | **Approved 2026-12-07** |
-| DEC-004 | Hybrid / dedicated-database tier | Design for it (data-placement abstraction), do not build in MVP | Architecture | Awaiting approval |
+| DEC-004 | Hybrid / dedicated-database tier | Design for it (data-placement abstraction), do not build in MVP | Architecture | **Approved 2026-12-07** |
 | DEC-005 | Identity model | Global identity + per-tenant membership + per-tenant person profile | Architecture | **Approved 2026-12-07** |
-| DEC-006 | Business term for "campus" | "Branch" in UI and docs; label configurable per tenant | Architecture | Awaiting approval |
+| DEC-006 | Business term for "campus" | "Branch" in UI and docs; label configurable per tenant | Architecture | **Approved 2026-12-07** |
 | DEC-007 | Role catalogue | Adopt the `CLAUDE.md` roles as default templates (6 platform, 11 institute) | Architecture | **Approved 2026-12-07** |
 | DEC-008 | Permission scope hierarchy | Tenant → branch → (department) → program → section → subject offering; plus self/linked | Architecture | **Approved 2026-12-07** |
 | DEC-009 | Isolation hardening set | Identity self-row RLS, no BYPASSRLS in request path, support grants, one CSRF design, immediate revocation | Architecture | **Approved 2026-12-07** |
-| DEC-010 | Launch market and jurisdiction | India (Maharashtra first); DPDP Act 2023; GST | Architecture | Awaiting approval |
+| DEC-010 | Launch market and jurisdiction | India (Maharashtra first); DPDP Act 2023; GST | Architecture | **Approved 2026-12-07** |
 | DEC-011 | Cloud provider and regions | India primary + India DR region; provider by commercial evaluation (AWS Mumbai/Hyderabad as default) | Phase (infra) | Awaiting approval |
 | DEC-012 | Fee payment model and gateway | Institute's own merchant account via adapter; first gateway by commercial evaluation | Phase (fees) | Awaiting approval |
 | DEC-013 | Subscription expiry and data retention | Never auto-delete; read-only; deletion only on explicit owner request after export and statutory retention | Architecture | **Approved 2026-12-07** |
 | DEC-014 | Plan catalogue | Approve entitlement **dimensions** only; names/prices remain open | Commercial | Awaiting approval |
 | DEC-015 | Academic model | Board/university reference catalogue + tenant affiliations + programs/streams/levels/medium/delivery mode; enrolment per year | Architecture | **Approved 2026-12-07** |
 | DEC-016 | MVP scope | As in [mvp-scope.md](../project/mvp-scope.md) | Architecture | **Approved 2026-12-07** |
-| DEC-017 | Mobile framework | React Native (Expo) | Architecture | Awaiting approval |
+| DEC-017 | Mobile framework | React Native (Expo) | Architecture | **Approved 2026-12-07** |
 | DEC-018 | Technology stack | Django/DRF, PostgreSQL 16+, Redis, Celery, Next.js, Expo | Architecture | **Approved 2026-12-07** |
 | DEC-019 | SMS / WhatsApp / email providers | DLT-capable SMS provider; email provider with domain verification; WhatsApp later | Phase (communication) | Awaiting approval |
 | DEC-020 | Launch UI languages | English, Marathi, Hindi | Phase (clients) | Awaiting approval |
@@ -181,6 +181,10 @@ Open; docs use `yadunex.app` as a placeholder.
 | 2026-12-07 | DEC-008 | **Permission scopes:** permissions `module.resource.action`; roles are tenant data; assignments scoped to tenant → branch → department (optional) → program (and stream) → section/batch → subject offering, plus relationship scopes self and linked; a grant covers its node and descendants; faculty scopes derived from teaching assignments; resolution user deny > user allow > role deny > role allow > default deny; record policies compiled into queries. | User | ADR-005 status Proposed → Accepted |
 | 2026-12-07 | DEC-009 | **Isolation hardening set (all required for MVP):** (1) self-row RLS on identity tables, login lookup via a narrow function; (2) no `BYPASSRLS` role in any application path, platform jobs iterate tenants under tenant context; (3) support access grants (time-boxed ≤ 8 h, reason, ticket, tenant-visible, revocable, audited, sensitive actions blocked); (4) single web CSRF design: BFF + `SameSite=Strict` + Origin check + custom header; (5) immediate session revocation when a membership ends, cache invalidation target < 5 s; (6) owner/migration DB role `NOLOGIN` in production. | User | `docs/03` §5.2 `yadunex_platform BYPASSRLS` role; `docs/09` §3.1 `SameSite=Lax` + `yx_csrf` design; recorded as ADR-014 |
 | 2026-12-07 | DEC-018 | **Technology stack** per `docs/architecture/technology-stack-recommendation.md`: Python 3.12+, Django 5.x + DRF, drf-spectacular (OpenAPI 3.1), Celery; PostgreSQL 16+ with PgBouncer (transaction mode); Redis 7; S3-compatible storage with KMS; PostgreSQL full-text search for MVP; Next.js for the web portal and a separate platform console; Terraform; OpenTelemetry. The mobile framework line (React Native / Expo) is formally DEC-017, still open. | User | ADR-001 status Proposed → Accepted |
+| 2026-12-07 | DEC-004 | **Hybrid / dedicated tier designed for, not built.** All data access goes through a tenant-keyed router and keys are UUIDv7 so a tenant can later move to a dedicated database without business-code changes; no dedicated-database tooling is built until a paying customer requires it. | User | Addendum to ADR-002 |
+| 2026-12-07 | DEC-006 | **"Branch" is the canonical business term** in UI and documentation; tenants may relabel it (e.g. "Campus"). Physical names in code and database are decided in the conformance review. | User | Terminology in `docs/00`–`docs/14` ("campus") treated as a synonym; recorded as ADR-015 |
+| 2026-12-07 | DEC-010 | **Launch market: India, Maharashtra first.** Implications: DPDP Act 2023 (legal review, DEC-023), GST on SaaS invoices, INR, Indian payment gateways (DEC-012), DLT-registered SMS (DEC-019), India data residency (DEC-011), Marathi and Hindi (DEC-020). | User | `docs/00` D1; `docs/01` assumption A1; recorded as ADR-016 |
+| 2026-12-07 | DEC-017 | **Mobile: React Native with Expo (TypeScript)** for Android and iOS. | User | `docs/00` D4; ADR-003 status Proposed → Accepted |
 
 ## 5. Documentation-process log
 
@@ -206,3 +210,5 @@ Changes made to documentation in this session. These are documentation actions, 
 | 2026-12-07 | Status updated: MVP scope approved; academic sections of ERD plan approved; approval pack checklist | `docs/project/mvp-scope.md`, `docs/data/erd-design-plan.md`, `docs/architecture/architecture-approval-pack.md` |
 | 2026-12-07 | Recorded approval of DEC-005, DEC-008, DEC-009, DEC-018 | this file |
 | 2026-12-07 | ADR-001, ADR-004, ADR-005 marked Accepted; ADR-014 (isolation hardening) added; superseded notices in `docs/03` §5.2 and `docs/09` §3.1; tech stack and approval pack status updated | `docs/adr/`, `docs/03-multi-tenant-architecture.md`, `docs/09-api-architecture.md`, `docs/architecture/*.md` |
+| 2026-12-07 | Recorded approval of DEC-004, DEC-006, DEC-010, DEC-017 | this file |
+| 2026-12-07 | ADR-003 marked Accepted; ADR-002 addendum (DEC-004); ADR-015 (branch terminology) and ADR-016 (launch market) added; resolved notices in `docs/00` D1/D4 and `docs/01` A1/A2; approval pack status updated | `docs/adr/`, `docs/00-REVIEW-SUMMARY.md`, `docs/01-PRD.md`, `docs/architecture/architecture-approval-pack.md`, `docs/architecture/technology-stack-recommendation.md` |
