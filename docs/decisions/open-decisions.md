@@ -1,0 +1,189 @@
+# YADUNEX — Open Decisions and Decision Log
+
+| Field | Value |
+|---|---|
+| Version | 1.0 |
+| Date | 2026-12-07 |
+| Owner | Product owner (user) |
+| Status | **28 decisions awaiting approval. 0 approved.** |
+
+> **Rule (CLAUDE.md §2, §11):** no application code, migrations, dependency installation or framework initialisation until the decisions marked **Gate: Architecture** are approved. A recommendation is not a decision. Approved decisions are never changed silently: changes need a new entry that references the old one.
+
+## 1. How to approve
+Reply with the decision IDs and your choice, for example:
+
+> Approve DEC-001 (Option B), DEC-003 (recommended), DEC-007 (recommended, but keep Inventory Manager as a default). Defer DEC-011.
+
+Each approved decision will be recorded in §4 with the date and wording, and the affected ADR will be marked Accepted.
+
+## 2. Decision summary
+
+Gate legend: **Architecture** = must be decided before any code work resumes. **Phase** = needed before the named phase. **Commercial** = business decision, does not block architecture.
+
+| ID | Decision | Recommendation | Gate | Status |
+|---|---|---|---|---|
+| DEC-001 | Status of existing code (Phases 2–6) | **B: freeze, keep as reference, conformance review before reuse** | Architecture | Awaiting approval |
+| DEC-002 | Canonical repository (`yadunex` vs `yadunexgen`) | `yadunex` canonical; review `yadunexgen` content separately | Architecture | Awaiting approval |
+| DEC-003 | Multi-tenancy model | **Shared PostgreSQL DB + shared schema + `tenant_id` + RLS** | Architecture | Awaiting approval |
+| DEC-004 | Hybrid / dedicated-database tier | Design for it (data-placement abstraction), do not build in MVP | Architecture | Awaiting approval |
+| DEC-005 | Identity model | Global identity + per-tenant membership + per-tenant person profile | Architecture | Awaiting approval |
+| DEC-006 | Business term for "campus" | "Branch" in UI and docs; label configurable per tenant | Architecture | Awaiting approval |
+| DEC-007 | Role catalogue | Adopt the `CLAUDE.md` roles as default templates (6 platform, 11 institute) | Architecture | Awaiting approval |
+| DEC-008 | Permission scope hierarchy | Tenant → branch → (department) → program → section → subject offering; plus self/linked | Architecture | Awaiting approval |
+| DEC-009 | Isolation hardening set | Identity self-row RLS, no BYPASSRLS in request path, support grants, one CSRF design, immediate revocation | Architecture | Awaiting approval |
+| DEC-010 | Launch market and jurisdiction | India (Maharashtra first); DPDP Act 2023; GST | Architecture | Awaiting approval |
+| DEC-011 | Cloud provider and regions | India primary + India DR region; provider by commercial evaluation (AWS Mumbai/Hyderabad as default) | Phase (infra) | Awaiting approval |
+| DEC-012 | Fee payment model and gateway | Institute's own merchant account via adapter; first gateway by commercial evaluation | Phase (fees) | Awaiting approval |
+| DEC-013 | Subscription expiry and data retention | Never auto-delete; read-only; deletion only on explicit owner request after export and statutory retention | Architecture | Awaiting approval |
+| DEC-014 | Plan catalogue | Approve entitlement **dimensions** only; names/prices remain open | Commercial | Awaiting approval |
+| DEC-015 | Academic model | Board/university reference catalogue + tenant affiliations + programs/streams/levels/medium/delivery mode; enrolment per year | Architecture | Awaiting approval |
+| DEC-016 | MVP scope | As in [mvp-scope.md](../project/mvp-scope.md) | Architecture | Awaiting approval |
+| DEC-017 | Mobile framework | React Native (Expo) | Architecture | Awaiting approval |
+| DEC-018 | Technology stack | Django/DRF, PostgreSQL 16+, Redis, Celery, Next.js, Expo | Architecture | Awaiting approval |
+| DEC-019 | SMS / WhatsApp / email providers | DLT-capable SMS provider; email provider with domain verification; WhatsApp later | Phase (communication) | Awaiting approval |
+| DEC-020 | Launch UI languages | English, Marathi, Hindi | Phase (clients) | Awaiting approval |
+| DEC-021 | Platform domain name | Placeholder `yadunex.app` | Commercial | Awaiting approval |
+| DEC-022 | Modules outside `CLAUDE.md` scope | Defer library, hostel, transport, inventory, procurement, placement, alumni, helpdesk, events | Architecture | Awaiting approval |
+| DEC-023 | Children's data / DPDP compliance approach | Institute = data fiduciary, YADUNEX = processor; guardian consent records; legal review before pilot | Phase (pilot) | Awaiting approval |
+| DEC-024 | Student login age | No own login below a tenant-configurable standard (default Std 5); guardian acts | Phase (people) | Awaiting approval |
+| DEC-025 | Tenant registration and approval | Public self-registration + verification + platform approval; sales-led creation also allowed | Architecture | Awaiting approval |
+| DEC-026 | Organization (multi-institute group) layer | Defer; each institute is a tenant | Architecture | Awaiting approval |
+| DEC-027 | Offline scope on mobile | Attendance capture + read caches only | Architecture | Awaiting approval |
+| DEC-028 | Curriculum/textbook content in product | No board textbook or question content until licensing is cleared; curriculum structure as templates only | Phase (academics) | Awaiting approval |
+
+## 3. Decision details
+
+### DEC-001 — Status of existing implementation
+**Context.** The repository contains Phase 2–6 code built before architecture approval (AUD-001). `CLAUDE.md` forbids code before approval.
+
+| Option | Description | Pros | Cons |
+|---|---|---|---|
+| A. Ratify as baseline | Approve the architecture and accept existing code as the starting point | Fastest | Accepts unreviewed code; gaps (identity RLS, roles, academic model) carried in |
+| **B. Freeze + conformance review (recommended)** | Keep code read-only; after approval, review it against the approved architecture and produce a remediation backlog; reuse what conforms | Preserves investment; restores governance | Review effort (est. 1–2 weeks) |
+| C. Rebuild | Start again from the approved docs | Cleanest governance | Discards substantial work; slowest |
+
+**Recommendation:** B. No code is changed until approval; the review itself is documentation work.
+
+### DEC-002 — Canonical repository
+`yadunex` and `yadunexgen` have identical docs and diverged code. **Recommendation:** `yadunex` is canonical; `yadunexgen` additions (CBSE/State Board Std 6–10 curriculum content, question banks, boards page) are reviewed under DEC-028 and DEC-015 before any merge; `yadunexgen` is archived afterwards.
+
+### DEC-003 — Multi-tenancy model
+Full evaluation in the [approval pack §6](../architecture/architecture-approval-pack.md#6-multi-tenancy-evaluation). **Recommendation:** shared PostgreSQL database, shared schema, `tenant_id` on every tenant row, RLS (`ENABLE` + `FORCE`) with a transaction-local tenant setting, composite tenant foreign keys, non-owner `NOBYPASSRLS` runtime role, plus application-layer scoping.
+**Alternatives:** schema-per-tenant; database-per-tenant; hybrid.
+
+### DEC-004 — Hybrid / dedicated tier
+**Recommendation:** keep the data-placement abstraction in the design (all data access via a router; UUIDv7 keys), but build no dedicated-DB tooling until a paying customer requires it.
+
+### DEC-005 — Identity model
+**Recommendation:** one global login identity per person (credentials only); access to a tenant only via an active membership; all personal data in tenant-owned profiles; tenants cannot discover a person's other memberships.
+
+### DEC-006 — Branch vs campus
+**Recommendation:** "Branch" is the canonical business term (matches `CLAUDE.md` and common Indian usage); tenants may relabel it as "Campus". Physical names in code/DB decided in the conformance review.
+
+### DEC-007 — Role catalogue
+**Recommendation:**
+- Platform: SaaS Super Admin, Platform Operations Admin, Subscription Manager, Billing Administrator, Support Administrator, Platform Analyst (optional extra: Platform Auditor).
+- Institute templates: Institute Owner, Institute Admin, Director, Branch Admin, Academic Coordinator, Admission Officer, Accountant, Faculty, Examination Controller, Student, Parent/Guardian. Additional optional pack: Class Teacher, Head of Department, Receptionist, Inventory Manager.
+- **Institute Owner:** exactly one or more owners per tenant; holds contract, billing, ownership transfer and data export; cannot be removed by an Institute Admin; ownership transfer requires the current owner's confirmation (or platform-verified process if the owner is unavailable).
+**Open sub-question:** is more than one Owner allowed?
+
+### DEC-008 — Permission scope hierarchy
+**Recommendation:** permissions `module.resource.action`, roles as tenant data, assignments scoped to tenant, branch, department, program, section, or subject offering, plus relationship scopes (self, linked students). Deny wins; user overrides beat role grants; default deny; record policies compiled to queries.
+
+### DEC-009 — Isolation hardening set
+**Recommendation (all required for MVP):**
+1. Self-row RLS on identity tables; login lookup via a narrow function.
+2. No `BYPASSRLS` role in any request path; platform jobs iterate tenants under tenant context.
+3. Support access grants (time-boxed, reason, tenant-visible, revocable, audited).
+4. Single web CSRF design: BFF + `SameSite=Strict` + Origin check + custom header.
+5. Immediate session revocation when a membership ends; membership cache invalidation target < 5 s.
+6. Owner/migration DB role `NOLOGIN` in production.
+
+### DEC-010 — Launch market
+**Recommendation:** India, starting with Maharashtra. Implications: DPDP Act 2023 (legal review), GST on SaaS invoices, INR, Indian payment gateways, DLT-registered SMS, India data residency, Marathi/Hindi.
+
+### DEC-011 — Cloud provider and regions
+**Recommendation:** primary and DR regions both in India. AWS (Mumbai + Hyderabad) as a default, subject to a commercial comparison with GCP and Azure (all offer two Indian regions).
+
+### DEC-012 — Fee payment model
+| Option | Description | Pros | Cons |
+|---|---|---|---|
+| **A. Institute's own merchant account (recommended)** | Each institute onboards with a gateway; YADUNEX stores a secret reference and creates orders on its behalf | Platform never holds funds; simpler regulation; settlements go straight to the institute | Each institute must complete gateway KYC |
+| B. Platform as aggregator / marketplace split | YADUNEX collects and splits funds | Single onboarding | Payment-aggregator regulation and liability; reconciliation complexity |
+
+First provider chosen commercially (Razorpay, Cashfree, PayU or similar); all behind one adapter.
+
+### DEC-013 — Subscription expiry and data retention (resolves CON-005)
+**Recommendation:**
+1. Expiry, non-payment or cancellation **never** deletes academic or financial records.
+2. States: grace → suspended (**read-only**) → closed (login limited to the Institute Owner for export and billing). Guardians can still view results and pay outstanding fees during read-only: **confirm**.
+3. Deletion happens only when the Institute Owner submits a verified offboarding request, after a full export is offered, and only for data classes whose statutory retention period has ended. Academic records may be retained indefinitely as required.
+4. Every deletion produces a certificate and an audit entry.
+This supersedes the automatic crypto-shred rule in `docs/06` §5 and `docs/08` §5 **once approved**.
+
+### DEC-014 — Plan catalogue
+**Recommendation:** approve the entitlement dimensions (modules, branches, students, staff users, storage, messages per month, custom domain, support level). Plan names, prices and values remain open; seed data is labelled as placeholders.
+
+### DEC-015 — Academic model
+**Recommendation:** as in [erd-design-plan.md](../data/erd-design-plan.md) §5.3: platform-curated `education_board`, `university`, `curriculum_template` (data, versioned); tenant `affiliation`, `program` (category: pre-primary, school, junior college, degree, coaching), `stream`, `program_level`, `medium_of_instruction`, `section` with `delivery_mode`, `subject_offering`, and **enrolment per academic year**. Attendance, fees, marks and submissions reference the enrolment. Board-specific details validated by a named academic expert.
+
+### DEC-016 — MVP scope
+**Recommendation:** approve [mvp-scope.md](../project/mvp-scope.md) §2–§5.
+
+### DEC-017 — Mobile framework
+**Recommendation:** React Native with Expo (TypeScript), as in ADR-003.
+
+### DEC-018 — Technology stack
+**Recommendation:** see [technology-stack-recommendation.md](../architecture/technology-stack-recommendation.md).
+
+### DEC-019 — Messaging providers
+**Recommendation:** an SMS provider with DLT support, an email provider with per-tenant domain verification, push via FCM/APNs; WhatsApp after MVP. Message volumes metered per tenant.
+
+### DEC-020 — Languages
+**Recommendation:** English, Marathi, Hindi for guardian/student/faculty mobile screens; English for administration at MVP, Marathi admin screens later.
+
+### DEC-021 — Domain name
+Open; docs use `yadunex.app` as a placeholder.
+
+### DEC-022 — Out-of-scope modules
+**Recommendation:** remove library, hostel, transport, inventory, procurement, placement, alumni, helpdesk and events from the committed product scope; keep them as a future backlog. Existing documentation that lists them (`docs/01` §7) is treated as historical.
+
+### DEC-023 — Children's data compliance
+**Recommendation:** institute = data fiduciary, YADUNEX = data processor (contract); verifiable guardian consent recorded; no third-party trackers or ads on student/guardian surfaces; India data residency; breach runbook. **External legal review before the pilot.**
+
+### DEC-024 — Student login age
+**Recommendation:** tenant setting "students receive logins from Std N" (default Std 5); below that, guardians only.
+
+### DEC-025 — Tenant registration
+**Recommendation:** public form → email/phone verification → platform review (institute legitimacy, duplicate check) → approval → automatic provisioning from a chosen template → owner invitation. Platform staff may also create tenants directly (sales-led). Rejections recorded with a reason.
+
+### DEC-026 — Organization layer
+**Recommendation:** defer. Each institute is its own tenant; multi-institute trusts are a later feature.
+
+### DEC-027 — Mobile offline scope
+**Recommendation:** offline capture only for attendance; offline read caches for timetable, profile, announcements and published results. Everything else online.
+
+### DEC-028 — Curriculum content
+**Recommendation:** ship academic **structure** templates only. Do not ship textbook text, chapter content or question banks derived from board publications until rights are confirmed in writing.
+
+## 4. Decision log (approved decisions)
+
+| Date | ID | Decision as approved | Approved by | Supersedes |
+|---|---|---|---|---|
+| — | — | *No decisions approved yet.* | — | — |
+
+## 5. Documentation-process log
+
+Changes made to documentation in this session. These are documentation actions, not architecture approvals.
+
+| Date | Action | Files |
+|---|---|---|
+| 2026-12-07 | Committed the user-supplied `CLAUDE.md` to the repository root | `CLAUDE.md` |
+| 2026-12-07 | Documentation audit against `CLAUDE.md` | `docs/audit/documentation-audit.md` |
+| 2026-12-07 | Requirements gap analysis | `docs/audit/requirements-gap-analysis.md` |
+| 2026-12-07 | Architecture approval pack and supporting architecture documents | `docs/architecture/*.md` |
+| 2026-12-07 | Tenant isolation threat model | `docs/security/tenant-threat-model.md` |
+| 2026-12-07 | ERD design plan and entity catalogue | `docs/data/erd-design-plan.md` |
+| 2026-12-07 | MVP scope and acceptance criteria | `docs/project/mvp-scope.md` |
+| 2026-12-07 | This decision log | `docs/decisions/open-decisions.md` |
+| 2026-12-07 | Existing documents `docs/00`–`docs/14` and ADRs left **unchanged**; conflicts are recorded in the audit and resolved only after approval | — |
