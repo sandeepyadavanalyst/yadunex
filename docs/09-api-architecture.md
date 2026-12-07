@@ -109,6 +109,8 @@ Stable error codes (excerpt): `AUTH_REQUIRED` 401, `MFA_REQUIRED` 401, `PERMISSI
 `POST /files:presign {purpose, filename, content_type, size}` → server checks permission, quota and allowed types → returns `{upload_url, file_id}` (direct-to-object-storage PUT) → `POST /files/{id}:complete` → AV scan job → status `clean`, and the file can then be attached. Downloads are `GET /files/{id}/download` → 302 to a short-lived signed URL after an authorization check.
 
 ### 5.7 Offline sync (mobile)
+
+> **Narrowed (2026-12-07) by DEC-027 / ADR-020:** offline capture is limited to attendance; offline drafts of assignment submissions are not in scope. Read caches as listed below remain.
 - Scope (R1): attendance marking, drafts of assignment submissions, and cached read models (timetable, own profile, recent notifications, results).
 - Pattern: the client generates `client_mutation_id` (UUIDv7) and the server applies it idempotently. The server is authoritative. Conflicts (for example an attendance session already marked by another teacher) return `409` with the server state, and the app shows a resolution UI. Writes are rejected if they fall outside the edit window or the permission was revoked since.
 - Delta reads: `GET /sync/timetable?since=<server_cursor>`.

@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.4 |
+| Version | 1.5 |
 | Date | 2026-12-07 |
 | Owner | Product owner (user) |
-| Status | **15 approved (DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-008, DEC-009, DEC-010, DEC-013, DEC-015, DEC-016, DEC-017, DEC-018). 13 awaiting approval.** Code work remains blocked until all *Gate: Architecture* decisions are approved. |
+| Status | **19 approved. 9 awaiting approval. All *Gate: Architecture* decisions are approved (2026-12-07).** Remaining decisions are Phase or Commercial gates. Explicit approval of the approval pack sections without a decision ID (module boundaries, API architecture, security architecture, deployment/DR) is still requested before any code work. |
 
 > **Rule (CLAUDE.md §2, §11):** no application code, migrations, dependency installation or framework initialisation until the decisions marked **Gate: Architecture** are approved. A recommendation is not a decision. Approved decisions are never changed silently: changes need a new entry that references the old one.
 
@@ -43,12 +43,12 @@ Gate legend: **Architecture** = must be decided before any code work resumes. **
 | DEC-019 | SMS / WhatsApp / email providers | DLT-capable SMS provider; email provider with domain verification; WhatsApp later | Phase (communication) | Awaiting approval |
 | DEC-020 | Launch UI languages | English, Marathi, Hindi | Phase (clients) | Awaiting approval |
 | DEC-021 | Platform domain name | Placeholder `yadunex.app` | Commercial | Awaiting approval |
-| DEC-022 | Modules outside `CLAUDE.md` scope | Defer library, hostel, transport, inventory, procurement, placement, alumni, helpdesk, events | Architecture | Awaiting approval |
+| DEC-022 | Modules outside `CLAUDE.md` scope | Defer library, hostel, transport, inventory, procurement, placement, alumni, helpdesk, events | Architecture | **Approved 2026-12-07** |
 | DEC-023 | Children's data / DPDP compliance approach | Institute = data fiduciary, YADUNEX = processor; guardian consent records; legal review before pilot | Phase (pilot) | Awaiting approval |
 | DEC-024 | Student login age | No own login below a tenant-configurable standard (default Std 5); guardian acts | Phase (people) | Awaiting approval |
-| DEC-025 | Tenant registration and approval | Public self-registration + verification + platform approval; sales-led creation also allowed | Architecture | Awaiting approval |
-| DEC-026 | Organization (multi-institute group) layer | Defer; each institute is a tenant | Architecture | Awaiting approval |
-| DEC-027 | Offline scope on mobile | Attendance capture + read caches only | Architecture | Awaiting approval |
+| DEC-025 | Tenant registration and approval | Public self-registration + verification + platform approval; sales-led creation also allowed | Architecture | **Approved 2026-12-07** |
+| DEC-026 | Organization (multi-institute group) layer | Defer; each institute is a tenant | Architecture | **Approved 2026-12-07** |
+| DEC-027 | Offline scope on mobile | Attendance capture + read caches only | Architecture | **Approved 2026-12-07** |
 | DEC-028 | Curriculum/textbook content in product | No board textbook or question content until licensing is cleared; curriculum structure as templates only | Phase (academics) | Awaiting approval |
 
 ## 3. Decision details
@@ -185,6 +185,10 @@ Open; docs use `yadunex.app` as a placeholder.
 | 2026-12-07 | DEC-006 | **"Branch" is the canonical business term** in UI and documentation; tenants may relabel it (e.g. "Campus"). Physical names in code and database are decided in the conformance review. | User | Terminology in `docs/00`–`docs/14` ("campus") treated as a synonym; recorded as ADR-015 |
 | 2026-12-07 | DEC-010 | **Launch market: India, Maharashtra first.** Implications: DPDP Act 2023 (legal review, DEC-023), GST on SaaS invoices, INR, Indian payment gateways (DEC-012), DLT-registered SMS (DEC-019), India data residency (DEC-011), Marathi and Hindi (DEC-020). | User | `docs/00` D1; `docs/01` assumption A1; recorded as ADR-016 |
 | 2026-12-07 | DEC-017 | **Mobile: React Native with Expo (TypeScript)** for Android and iOS. | User | `docs/00` D4; ADR-003 status Proposed → Accepted |
+| 2026-12-07 | DEC-022 | **Product scope = `CLAUDE.md` §3.** Library, hostel, transport, inventory and assets, procurement and expenses, placement, alumni, helpdesk and events are removed from the committed product scope and kept as a future backlog. Existing code for them: none built. | User | `docs/01` §7 (34-module scope), `docs/04` matrix rows for those modules; recorded as ADR-017 |
+| 2026-12-07 | DEC-025 | **Tenant registration:** public form → email and phone verification → platform review (legitimacy, duplicates) → approval or recorded rejection → idempotent automatic provisioning from a chosen template → Institute Owner invitation. Platform staff may also create tenants directly (sales-led). | User | Recorded as ADR-018 |
+| 2026-12-07 | DEC-026 | **Organization layer deferred.** Each institute is its own tenant; multi-institute groups (trusts) and consolidated group reporting are a later feature. | User | `docs/03` §3–§4 organization concept and FR-TEN-004 (deferred); recorded as ADR-019 |
+| 2026-12-07 | DEC-027 | **Mobile offline scope:** offline capture only for attendance; offline read caches for timetable, own profile, announcements and published results; everything else requires connectivity. Offline writes are idempotent and re-authorized at sync time. | User | Narrows `docs/09` §5.7 (drops offline assignment-submission drafts); recorded as ADR-020 |
 
 ## 5. Documentation-process log
 
@@ -212,3 +216,5 @@ Changes made to documentation in this session. These are documentation actions, 
 | 2026-12-07 | ADR-001, ADR-004, ADR-005 marked Accepted; ADR-014 (isolation hardening) added; superseded notices in `docs/03` §5.2 and `docs/09` §3.1; tech stack and approval pack status updated | `docs/adr/`, `docs/03-multi-tenant-architecture.md`, `docs/09-api-architecture.md`, `docs/architecture/*.md` |
 | 2026-12-07 | Recorded approval of DEC-004, DEC-006, DEC-010, DEC-017 | this file |
 | 2026-12-07 | ADR-003 marked Accepted; ADR-002 addendum (DEC-004); ADR-015 (branch terminology) and ADR-016 (launch market) added; resolved notices in `docs/00` D1/D4 and `docs/01` A1/A2; approval pack status updated | `docs/adr/`, `docs/00-REVIEW-SUMMARY.md`, `docs/01-PRD.md`, `docs/architecture/architecture-approval-pack.md`, `docs/architecture/technology-stack-recommendation.md` |
+| 2026-12-07 | Recorded approval of DEC-022, DEC-025, DEC-026, DEC-027; architecture gate decisions complete | this file |
+| 2026-12-07 | ADR-017 to ADR-020 added; superseded/deferred notices in `docs/01` §7, `docs/02` FR-TEN-004, `docs/03` §3, `docs/09` §5.7; approval pack status and checklist updated | `docs/adr/`, `docs/01-PRD.md`, `docs/02-SRS.md`, `docs/03-multi-tenant-architecture.md`, `docs/09-api-architecture.md`, `docs/architecture/architecture-approval-pack.md` |

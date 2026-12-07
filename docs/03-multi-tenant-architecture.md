@@ -121,6 +121,8 @@ sequenceDiagram
 
 ## 3. Platform & institute hierarchy (#6)
 
+> **Note (2026-12-07):** the optional Organization layer is **deferred** (DEC-026 / ADR-019); each institute is its own tenant. "Campus" below means **branch** (DEC-006 / ADR-015).
+
 ```mermaid
 flowchart TD
     P["PLATFORM (YADUNEX)"] --> SA["Platform users<br/>Super Admin · Support · Billing<br/>(platform realm, no tenant membership)"]

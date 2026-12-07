@@ -87,6 +87,8 @@ Vendors serving this market have their own problem: every new customer turns int
 
 ## 7. Scope: the 34 functional modules
 
+> **SUPERSEDED (2026-12-07) by DEC-022 / ADR-017.** Product scope is `CLAUDE.md` §3. Modules 19–22 (library, inventory, transport, hostel), 26–30 (helpdesk, events, placement, alumni, procurement) are a future backlog, not commitments. MVP scope: `docs/project/mvp-scope.md`.
+
 Modules are grouped into **tiers**. Tiers drive the build order and the default plan packaging. All prices and plan contents are configurable data. The table below only shows the defaults.
 
 | # | Module | Code | Tier | Default plan availability |
