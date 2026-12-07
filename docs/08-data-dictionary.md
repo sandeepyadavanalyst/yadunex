@@ -302,4 +302,4 @@ Columns are listed in `07-database-erd.md` §2–§6. Additional dictionary rule
 | Audit logs | Per plan (1–7 years) | Archive then purge |
 | Login events | 1 year | Purge |
 | Uploaded documents | Per retention label | Purge / review |
-| Tenant data after cancellation | 90 days post-archive | Crypto-shred tenant key + delete |
+| ~~Tenant data after cancellation~~ | ~~90 days post-archive~~ | ~~Crypto-shred tenant key + delete~~ **Superseded 2026-12-07 by DEC-013 / ADR-011:** never deleted on cancellation; deletion only on a verified Institute Owner offboarding request, after export, for data past statutory retention |

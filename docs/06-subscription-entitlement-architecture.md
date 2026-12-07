@@ -64,6 +64,8 @@ effective(feature) =
   - `suspended`: **read-only mode**. All modules view/export only. Billing and data export are allowed.
   - `cancelled` (post-period) / `expired`: login is limited to the Institute Admin for export and billing for the retention window, then archived.
 
+> **SUPERSEDED (2026-12-07) by DEC-013 / ADR-011.** Expiry or cancellation never deletes academic or financial records. The tenant becomes read-only, then closed; the **Institute Owner** keeps login for export and billing with no time limit. See `docs/architecture/architecture-approval-pack.md` §11.
+
 ## 4. Default plan catalog (seed data, all editable)
 
 | Feature | Free Trial | Basic | Standard | Professional | Enterprise | Custom Ent. |
@@ -114,6 +116,8 @@ stateDiagram-v2
     rejected --> [*]
     archived --> [*]
 ```
+
+> **SUPERSEDED (2026-12-07) by DEC-013 / ADR-011.** The `cancelled → archived → crypto-shred/delete` transition is withdrawn. Deletion only on a verified offboarding request by the Institute Owner, after export, for data whose statutory retention has ended. The revised state machines are in `docs/architecture/architecture-approval-pack.md` §11.2–§11.3.
 
 All transitions are executed by `SubscriptionService.transition(event)`. Each one writes a `subscription_event` row, emits a domain event (`SubscriptionStatusChanged`), rebuilds the entitlement snapshot and sends notifications (dunning emails at T-14, T-7, T-1, T+1, T+7 and so on, all configurable).
 

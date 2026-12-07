@@ -1,6 +1,7 @@
 # ADR-002: Shared database, shared schema, tenant_id + PostgreSQL RLS, with a data-placement abstraction
 
-- Status: Proposed
+- Status: **Accepted** (2026-12-07, DEC-003, approved by the user)
+- Note: the `yadunex_platform` role with `BYPASSRLS` described in `docs/03` §5.2 is not part of the accepted decision; the approval pack §7.2 recommends no BYPASSRLS role in any application path (pending DEC-009).
 - Date: 2026-12-02
 
 ## Context
