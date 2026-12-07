@@ -1,6 +1,6 @@
 # ADR-001: Modular monolith on Django + DRF
 
-- Status: Proposed
+- Status: **Accepted** (2026-12-07, DEC-018, approved by the user; modular monolith also mandated by `CLAUDE.md` §10)
 - Date: 2026-12-02
 
 ## Context

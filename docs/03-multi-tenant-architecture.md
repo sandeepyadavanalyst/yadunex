@@ -209,6 +209,8 @@ A setting's definition declares the scopes it supports (`institute`, `campus`). 
 
 ### 5.2 PostgreSQL RLS implementation
 
+> **PARTLY SUPERSEDED (2026-12-07) by DEC-009 / ADR-014.** The `yadunex_platform` role with `BYPASSRLS` below is withdrawn: no application path may use a role that bypasses RLS. Identity tables additionally get self-row RLS. Current role model: `docs/architecture/architecture-approval-pack.md` §7.2–§7.3.
+
 ```sql
 -- Roles
 CREATE ROLE yadunex_owner NOLOGIN;            -- owns tables, runs migrations

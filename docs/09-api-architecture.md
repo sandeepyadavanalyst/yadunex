@@ -22,6 +22,8 @@
 ## 3. Authentication flows
 
 ### 3.1 Web (BFF cookie pattern)
+
+> **PARTLY SUPERSEDED (2026-12-07) by DEC-009 / ADR-014.** The single web CSRF design is: BFF holds tokens server-side; cookies are httpOnly, `Secure`, `SameSite=Strict`; unsafe requests require a same-origin `Origin` and a custom request header. The `SameSite=Lax` access cookie and readable `yx_csrf` token in step 4 below are not used.
 1. `POST /api/v1/auth/login {identifier, password}` → `200 {mfa_required?, memberships:[{institute_id, name, logo, roles_summary}]}`. A short-lived *pre-tenant* session cookie is set.
 2. If MFA: `POST /api/v1/auth/mfa/verify`.
 3. Tenant selection:

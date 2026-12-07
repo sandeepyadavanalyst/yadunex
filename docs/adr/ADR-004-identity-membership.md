@@ -1,6 +1,6 @@
 # ADR-004: Global identity + per-tenant membership and profile
 
-- Status: Proposed
+- Status: **Accepted** (2026-12-07, DEC-005, approved by the user)
 - Date: 2026-12-02
 
 ## Context

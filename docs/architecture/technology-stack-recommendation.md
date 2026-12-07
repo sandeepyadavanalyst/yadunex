@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 (for user review) |
 | Date | 2026-12-07 |
-| Status | **Recommendation only. Not approved.** (DEC-018) |
+| Status | **Approved 2026-12-07** (DEC-018). The mobile framework (§5, React Native / Expo) remains DEC-017; India integrations (§6) remain DEC-011, DEC-012, DEC-019, DEC-020. |
 | Parent | [architecture-approval-pack.md](architecture-approval-pack.md) §18 |
 
 ## 1. Context that shapes the choice

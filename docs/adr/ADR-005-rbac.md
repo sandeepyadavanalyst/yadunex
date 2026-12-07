@@ -1,6 +1,6 @@
 # ADR-005: Permission codes in code; roles, assignments and overrides as tenant data; scoped evaluation
 
-- Status: Proposed
+- Status: **Accepted** (2026-12-07, DEC-008, approved by the user). Role catalogue per ADR-012; scope hierarchy uses "branch" (term pending DEC-006) and adds stream under program.
 - Date: 2026-12-02
 
 ## Decision
