@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.1 |
+| Version | 1.2 |
 | Date | 2026-12-07 |
 | Owner | Product owner (user) |
-| Status | **3 approved (DEC-001, DEC-003, DEC-013). 25 awaiting approval.** Code work remains blocked until all *Gate: Architecture* decisions are approved. |
+| Status | **7 approved (DEC-001, DEC-002, DEC-003, DEC-007, DEC-013, DEC-015, DEC-016). 21 awaiting approval.** Code work remains blocked until all *Gate: Architecture* decisions are approved. |
 
 > **Rule (CLAUDE.md §2, §11):** no application code, migrations, dependency installation or framework initialisation until the decisions marked **Gate: Architecture** are approved. A recommendation is not a decision. Approved decisions are never changed silently: changes need a new entry that references the old one.
 
@@ -23,12 +23,12 @@ Gate legend: **Architecture** = must be decided before any code work resumes. **
 | ID | Decision | Recommendation | Gate | Status |
 |---|---|---|---|---|
 | DEC-001 | Status of existing code (Phases 2–6) | **B: freeze, keep as reference, conformance review before reuse** | Architecture | **Approved 2026-12-07 (Option B)** |
-| DEC-002 | Canonical repository (`yadunex` vs `yadunexgen`) | `yadunex` canonical; review `yadunexgen` content separately | Architecture | Awaiting approval |
+| DEC-002 | Canonical repository (`yadunex` vs `yadunexgen`) | `yadunex` canonical; review `yadunexgen` content separately | Architecture | **Approved 2026-12-07** |
 | DEC-003 | Multi-tenancy model | **Shared PostgreSQL DB + shared schema + `tenant_id` + RLS** | Architecture | **Approved 2026-12-07** |
 | DEC-004 | Hybrid / dedicated-database tier | Design for it (data-placement abstraction), do not build in MVP | Architecture | Awaiting approval |
 | DEC-005 | Identity model | Global identity + per-tenant membership + per-tenant person profile | Architecture | Awaiting approval |
 | DEC-006 | Business term for "campus" | "Branch" in UI and docs; label configurable per tenant | Architecture | Awaiting approval |
-| DEC-007 | Role catalogue | Adopt the `CLAUDE.md` roles as default templates (6 platform, 11 institute) | Architecture | Awaiting approval |
+| DEC-007 | Role catalogue | Adopt the `CLAUDE.md` roles as default templates (6 platform, 11 institute) | Architecture | **Approved 2026-12-07** |
 | DEC-008 | Permission scope hierarchy | Tenant → branch → (department) → program → section → subject offering; plus self/linked | Architecture | Awaiting approval |
 | DEC-009 | Isolation hardening set | Identity self-row RLS, no BYPASSRLS in request path, support grants, one CSRF design, immediate revocation | Architecture | Awaiting approval |
 | DEC-010 | Launch market and jurisdiction | India (Maharashtra first); DPDP Act 2023; GST | Architecture | Awaiting approval |
@@ -36,8 +36,8 @@ Gate legend: **Architecture** = must be decided before any code work resumes. **
 | DEC-012 | Fee payment model and gateway | Institute's own merchant account via adapter; first gateway by commercial evaluation | Phase (fees) | Awaiting approval |
 | DEC-013 | Subscription expiry and data retention | Never auto-delete; read-only; deletion only on explicit owner request after export and statutory retention | Architecture | **Approved 2026-12-07** |
 | DEC-014 | Plan catalogue | Approve entitlement **dimensions** only; names/prices remain open | Commercial | Awaiting approval |
-| DEC-015 | Academic model | Board/university reference catalogue + tenant affiliations + programs/streams/levels/medium/delivery mode; enrolment per year | Architecture | Awaiting approval |
-| DEC-016 | MVP scope | As in [mvp-scope.md](../project/mvp-scope.md) | Architecture | Awaiting approval |
+| DEC-015 | Academic model | Board/university reference catalogue + tenant affiliations + programs/streams/levels/medium/delivery mode; enrolment per year | Architecture | **Approved 2026-12-07** |
+| DEC-016 | MVP scope | As in [mvp-scope.md](../project/mvp-scope.md) | Architecture | **Approved 2026-12-07** |
 | DEC-017 | Mobile framework | React Native (Expo) | Architecture | Awaiting approval |
 | DEC-018 | Technology stack | Django/DRF, PostgreSQL 16+, Redis, Celery, Next.js, Expo | Architecture | Awaiting approval |
 | DEC-019 | SMS / WhatsApp / email providers | DLT-capable SMS provider; email provider with domain verification; WhatsApp later | Phase (communication) | Awaiting approval |
@@ -173,6 +173,10 @@ Open; docs use `yadunex.app` as a placeholder.
 | 2026-12-07 | DEC-001 | **Option B.** Existing Phase 2–6 code is frozen and kept as a reference implementation. No changes to it until the architecture gate is passed. After approval, a conformance review against the approved architecture produces a remediation backlog and a reuse decision per module. | User | — |
 | 2026-12-07 | DEC-003 | **Shared PostgreSQL database + shared schema + `tenant_id` on every tenant row + RLS** (`ENABLE` + `FORCE`, transaction-local tenant setting, non-owner `NOBYPASSRLS` runtime role), composite tenant foreign keys and application-layer scoping, as in approval pack §6–§7. | User | ADR-002 status Proposed → Accepted |
 | 2026-12-07 | DEC-013 | **No automatic deletion.** Subscription expiry, non-payment or cancellation never deletes academic or financial records; the tenant becomes read-only, then closed (Owner may log in for export and billing). Deletion only on a verified offboarding request by the Institute Owner, after a full export is offered, and only for data whose statutory retention has ended; each deletion is certified and audited. Sub-question (guardian fee payment during read-only) remains open. | User | `docs/06` §3 and §5 (archive → crypto-shred), `docs/08` §5 (tenant data after cancellation); recorded as ADR-011 |
+| 2026-12-07 | DEC-002 | **`yadunex` is the canonical repository.** `yadunexgen` is not merged; its additions (CBSE / State Board Std 6–10 curriculum content, question banks, boards page) are reviewed under DEC-015 and DEC-028 before anything is ported. `yadunexgen` is archived afterwards. | User | — |
+| 2026-12-07 | DEC-007 | **Role catalogue per `CLAUDE.md`.** Platform: SaaS Super Admin, Platform Operations Admin, Subscription Manager, Billing Administrator, Support Administrator, Platform Analyst (Platform Auditor optional). Institute templates: Institute Owner, Institute Admin, Director, Branch Admin, Academic Coordinator, Admission Officer, Accountant, Faculty, Examination Controller, Student, Parent/Guardian; optional pack: Class Teacher, Head of Department, Receptionist, Inventory Manager. Institute Owner holds contract, billing, ownership transfer and data export and cannot be removed by an Institute Admin. Sub-question open: more than one Owner per tenant? | User | `docs/05` §3 and §5 role lists; recorded as ADR-012 |
+| 2026-12-07 | DEC-015 | **Configurable academic model** per `docs/data/erd-design-plan.md` §5.3: platform-curated board, university and curriculum-template reference catalogue (data, versioned, validated by a domain expert); tenant affiliations, programs (category), streams, program levels, medium of instruction, sections with delivery mode (offline/online/hybrid), subject offerings; permanent student record with **one enrolment per academic year**; attendance, fees, marks and submissions reference the enrolment. | User | `docs/07` §2 academic model (extended); recorded as ADR-013 |
+| 2026-12-07 | DEC-016 | **MVP scope and acceptance criteria** as in `docs/project/mvp-scope.md` §2–§5. Modules listed there as out of scope are excluded from the MVP; whether they leave the long-term product scope remains DEC-022. | User | `docs/12` §2.1 pilot scope |
 
 ## 5. Documentation-process log
 
@@ -193,3 +197,6 @@ Changes made to documentation in this session. These are documentation actions, 
 | 2026-12-07 | ADR-002 marked Accepted; ADR-011 (no automatic deletion) added as Accepted | `docs/adr/ADR-002-tenancy-shared-schema-rls.md`, `docs/adr/ADR-011-no-automatic-deletion.md` |
 | 2026-12-07 | Superseded notices added (content kept for history) | `docs/06-subscription-entitlement-architecture.md`, `docs/08-data-dictionary.md` |
 | 2026-12-07 | Approval pack status and checklist updated | `docs/architecture/architecture-approval-pack.md` |
+| 2026-12-07 | Recorded approval of DEC-002, DEC-007, DEC-015, DEC-016 | this file |
+| 2026-12-07 | ADR-012 (role catalogue) and ADR-013 (academic model) added as Accepted; superseded notices in `docs/05` | `docs/adr/`, `docs/05-rbac-permission-matrix.md` |
+| 2026-12-07 | Status updated: MVP scope approved; academic sections of ERD plan approved; approval pack checklist | `docs/project/mvp-scope.md`, `docs/data/erd-design-plan.md`, `docs/architecture/architecture-approval-pack.md` |

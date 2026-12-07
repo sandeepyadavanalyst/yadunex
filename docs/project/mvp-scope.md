@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 (for user review) |
 | Date | 2026-12-07 |
-| Status | **Proposed. Not approved.** (DEC-016) |
+| Status | **Approved 2026-12-07** (DEC-016). Product-scope removal of deferred modules remains DEC-022. |
 | Parent | [architecture-approval-pack.md](../architecture/architecture-approval-pack.md) §20 |
 
 ## 1. MVP definition

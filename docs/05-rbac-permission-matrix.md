@@ -73,6 +73,8 @@ authorize(ctx, permission, target):
 
 ## 3. Default role templates
 
+> **SUPERSEDED (2026-12-07) by DEC-007 / ADR-012.** The default templates are now the eleven `CLAUDE.md` institute roles (Institute Owner, Institute Admin, Director, Branch Admin, Academic Coordinator, Admission Officer, Accountant, Faculty, Examination Controller, Student, Parent/Guardian); Coordinator → Academic Coordinator, Finance Manager → Accountant; Inventory Manager moves to the optional pack. The permission matrix in §4 is retained as historical input and will be reissued for the new catalogue.
+
 Super Admin is a **platform role**: it lives in the platform realm and has no tenant membership. The remaining nine are **tenant role templates**, cloned into each tenant at onboarding and fully editable afterwards.
 
 | # | Role | Realm | Default scope type at assignment | Purpose |
@@ -173,6 +175,8 @@ Platform Super Admin is excluded: it has no tenant data access by default (suppo
 | `audit.log.view` | View audit log | |
 
 ## 5. Platform realm roles
+
+> **SUPERSEDED (2026-12-07) by DEC-007 / ADR-012.** Platform roles are: SaaS Super Admin, Platform Operations Admin, Subscription Manager, Billing Administrator, Support Administrator, Platform Analyst (Platform Auditor optional).
 
 | Role | Capabilities |
 |---|---|

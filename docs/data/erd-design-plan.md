@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 (for user review) |
 | Date | 2026-12-07 |
-| Status | **Proposed. Not approved.** No tables or migrations are to be created from this document before approval. |
+| Status | **Partially approved.** Academic model (§4 D5–D7, §5.3–§5.5 enrolment-based design) approved 2026-12-07 under DEC-015; tenancy conventions under DEC-003. All else proposed. No tables or migrations are created until the full architecture gate is approved. |
 | Builds on | `docs/07-database-erd.md`, `docs/08-data-dictionary.md` |
 | Parent | [architecture-approval-pack.md](../architecture/architecture-approval-pack.md) §12–§13 |
 
